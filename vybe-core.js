@@ -1744,27 +1744,58 @@ function vbAtivoDoTrilho() {
   const l = [...document.querySelectorAll('.vv-trilho [aria-current]')].filter((el) => el.getClientRects().length);
   return l[l.length - 1] || null;
 }
-// A troca só espera dado que já estava a caminho: o pedido da tela nova que pegou carona numa pré-busca ainda no ar
-// (até VB_ESPERA_MS). Pedido novo, sem pré-busca, não segura nada: a troca acontece na hora e a tela se completa sozinha
-// (enquanto a transição espera, o navegador não desenha, então esperar à toa custaria quadros).
-const VB_PENDENTES = new Set();
-const VB_ESPERA_MS = 180;
+// UMA TROCA = UMA PINTURA (Paulo, 28/11/2026: "os módulos parece que piscam um atrás do outro quando clico para abrir ou
+// vou trocando"). Filmado quadro a quadro: a transição tirava a foto do "depois" logo depois do clique, antes de a tela
+// nova existir. A janela do módulo chega depois (o arquivo dele baixa sob demanda, os dados chegam do /api/painel), então
+// a foto era o Hoje por baixo (ou o "Carregando…") e a tela de verdade entrava em seguida, cada uma com a sua animação:
+// Clientes → Hoje vazio → Finanças → gráficos se desenhando. Agora a foto do "depois" só é tirada com a tela nova pronta:
+// nenhum pedido da página aberto desde o clique (nem arquivo sob demanda: vbEsperarNaTroca) e o DOM parado por
+// VB_QUIETO_MS. Enquanto espera, o navegador continua mostrando a tela de antes (parada, inteira). Se não ficar pronta em
+// VB_PRONTO_MS, não há transição: a tela entra direto como estiver (o esqueleto) e se completa quando os dados chegarem.
+const VB_NA_TROCA = new Set(); // { t, p }: pedidos da página e arquivos sob demanda, com a hora em que começaram
+const VB_PRONTO_MS = 450;
+// O prazo conta espera (rede, arquivo), não trabalho do processador: medido com CPU 4x, só desenhar o módulo já levava
+// 300 ms e a transição era pulada sem o dado ter tido tempo de chegar. Cada olhada conta no máximo VB_OLHADA_MS; o tempo
+// em que a página estava ocupada desenhando não gasta o prazo. VB_TETO_MS é o limite de relógio, para nunca prender a tela.
+const VB_OLHADA_MS = 32;
+const VB_TETO_MS = 1200;
+const VB_QUIETO_MS = 48;
+let vbUltimaResposta = 0; // quem respondeu ainda vai desenhar (o json, o pintar): o silêncio conta a partir daí
 function vbAgora() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); }
-function vbEsperarDados(desde) {
-  const meus = [...VB_PENDENTES].filter((x) => x.t >= desde).map((x) => x.p);
-  if (!meus.length) return Promise.resolve();
-  const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
-  return Promise.race([Promise.allSettled(meus).then(() => dorme(30)), dorme(VB_ESPERA_MS)]);
+function vbEsperarNaTroca(p) {
+  if (!p || typeof p.then !== 'function') return p;
+  const x = { t: vbAgora(), p }; VB_NA_TROCA.add(x);
+  const s = () => { VB_NA_TROCA.delete(x); vbUltimaResposta = vbAgora(); }; p.then(s, s);
+  return p;
 }
-// A troca em andamento. O segundo clique dado no meio dela vale mais que o primeiro (pente fino, 27/11/2026: com o
-// processador lento a troca dura quase 1 s, e o segundo clique no menu caía na foto da transição, no <html>, e se
-// perdia: a tela ficava na primeira escolha). Agora a troca de antes é pulada (se ainda não tinha trocado a tela, nem
-// troca) e o clique chega ao que está debaixo do ponteiro: direto, se acertou um item, ou, se caiu na foto, assim que
-// ela sai (vbCliqueNaFoto).
+function vbEsperarPronto(troca) {
+  if (typeof MutationObserver !== 'function' || !document.body) return Promise.resolve(true);
+  return new Promise((ok) => {
+    let mexeu = vbAgora(), id = 0, ultima = vbAgora(), espera = 0, desde = troca.desde;
+    const mo = new MutationObserver((rs) => { for (const r of rs) if (r.addedNodes.length || r.removedNodes.length) { mexeu = vbAgora(); return; } });
+    mo.observe(document.body, { childList: true, subtree: true });
+    const fim = (pronto) => { mo.disconnect(); clearTimeout(id); ok(pronto); };
+    const olhar = () => {
+      if (troca.morta) return fim(false);
+      const agora = vbAgora();
+      if (desde !== troca.desde) { desde = troca.desde; espera = 0; } // clique novo na mesma troca: a espera recomeça
+      espera += Math.min(agora - ultima, VB_OLHADA_MS); ultima = agora;
+      const aberto = [...VB_NA_TROCA].some((x) => x.t >= troca.desde);
+      if (!aberto && agora - Math.max(mexeu, vbUltimaResposta) >= VB_QUIETO_MS) return fim(true);
+      if (espera >= VB_PRONTO_MS || agora - troca.desde >= VB_TETO_MS) return fim(false);
+      id = setTimeout(olhar, 16);
+    };
+    id = setTimeout(olhar, 16);
+  });
+}
+// A troca em andamento. Clique novo de troca enquanto a tela nova ainda não ficou pronta (a foto do "depois" ainda não
+// foi tirada): vale o último, dentro da MESMA troca. O clique vai para o item novo e a espera recomeça; a tela do meio
+// nunca chega a ser desenhada (só a última aparece). Já com a animação correndo, a troca de antes é pulada e o clique novo
+// abre a sua (pente fino, 27/11/2026: o segundo clique não se perde).
 let vbTrocaAtual = null;
 function vbPularTroca() {
   const v = vbTrocaAtual; if (!v) return false;
-  v.morta = true; vbTrocaAtual = null;
+  v.morta = true; vbTrocaAtual = null; vbVoando = false;
   try { v.t?.skipTransition?.(); } catch { /* já terminou */ }
   return true;
 }
@@ -1779,19 +1810,115 @@ function vbTrocarTela(atualizar, { tipo = 'tela' } = {}) {
   };
   marcar(false);
   vbVoando = true; document.documentElement.dataset.vbVoo = tipo;
-  const troca = { morta: false, t: null };
-  const fim = () => { tirar(); vbVoando = false; delete document.documentElement.dataset.vbVoo; if (vbTrocaAtual === troca) vbTrocaAtual = null; };
+  const troca = { morta: false, t: null, pronta: false, desde: vbAgora(), atualizar };
+  const fim = () => {
+    tirar();
+    if (vbTrocaAtual === troca || !vbTrocaAtual) { vbVoando = false; delete document.documentElement.dataset.vbVoo; }
+    if (vbTrocaAtual === troca) vbTrocaAtual = null;
+  };
   let t;
   try {
     t = document.startViewTransition(() => {
       tirar(); if (troca.morta) return undefined;
-      const desde = vbAgora(); atualizar();
-      return vbEsperarDados(desde).then(() => { if (!troca.morta) marcar(true); });
+      troca.desde = vbAgora(); troca.rodou = true; troca.atualizar();
+      return vbEsperarPronto(troca).then((pronto) => {
+        troca.pronta = true;
+        if (troca.morta) return;
+        // A transição é a entrada da tela: as animações de entrada de dentro dela não rodam por cima (vbCalarEntradas).
+        vbCalarEntradas(document, true);
+        if (!pronto) { try { t.skipTransition(); } catch { /* já terminou */ } return; }
+        marcar(true);
+      });
     });
   } catch { fim(); atualizar(); return Promise.resolve(false); }
   troca.t = t; vbTrocaAtual = troca;
   t.finished.then(fim, fim);
   return t.updateCallbackDone.then(() => true, () => true);
+}
+// Animação de entrada só na primeira vez (mesma regra, 28/11/2026). Medido: cada redesenho por dado novo (innerHTML do
+// módulo inteiro), cada volta de uma tela escondida (o display volta e o CSS reinicia a animação) e cada janela aberta
+// por baixo de uma transição refaziam a entrada (deslize da janela, gráfico se desenhando, Hoje subindo). Uma animação
+// CSS finita que nasce (1) durante uma troca, (2) num redesenho de algo que já estava na tela ou (3) num elemento que já
+// fez a entrada uma vez termina na hora (Animation.finish, antes de o quadro ser pintado): a tela aparece já no lugar. As
+// infinitas (esqueleto, pulsos) e as do menu, da listinha do setor, dos avisos e do tour seguem iguais.
+const VB_SEM_REGRA = '.vv-trilho, .vv-setor, .sx-mais-folha, #toast, .vv-tour-raiz, [role="tooltip"]';
+const VB_JA_ENTROU = new WeakSet();
+const VB_ANIM_VISTA = new WeakSet();
+function vbEntradaDe(a) {
+  if (!a || typeof CSSAnimation === 'undefined' || !(a instanceof CSSAnimation) || a.playState === 'finished') return null;
+  const el = a.effect?.target;
+  if (!el || el.nodeType !== 1 || el === document.documentElement || a.effect.pseudoElement) return null;
+  const tempo = a.effect.getComputedTiming?.();
+  if (!tempo || !Number.isFinite(tempo.endTime)) return null;
+  return el.closest?.(VB_SEM_REGRA) ? null : el;
+}
+function vbCalarEntradas(raiz, tudo = false) {
+  let lista = [];
+  try { lista = raiz === document ? document.getAnimations() : raiz.getAnimations({ subtree: true }); } catch { return 0; }
+  let n = 0;
+  for (const a of lista) {
+    if (VB_ANIM_VISTA.has(a)) continue;
+    // A que já terminou sozinha (a entrada da tela na abertura do painel) conta como entrada feita.
+    if (a.playState === 'finished' && typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation && a.effect?.target?.nodeType === 1) { VB_ANIM_VISTA.add(a); VB_JA_ENTROU.add(a.effect.target); continue; }
+    const el = vbEntradaDe(a); if (!el) continue;
+    VB_ANIM_VISTA.add(a);
+    if (tudo || VB_JA_ENTROU.has(el)) { try { a.finish(); n++; } catch { /* sem fim definido */ } }
+    VB_JA_ENTROU.add(el);
+  }
+  return n;
+}
+// Dado novo troca só o que mudou (mesma regra, 28/11/2026). Medido: a resposta fresca do /api/painel redesenhava o
+// módulo inteiro (innerHTML de 600 elementos) com o mesmo conteúdo, e cada redesenho refazia imagens, gráficos e
+// animações. vbTrocarConteudo(el, html) monta o HTML novo fora da tela e compara nó a nó com o que está lá: o que é igual
+// fica (o mesmo elemento, sem piscar), o que mudou é trocado. Elemento com atributo diferente é trocado inteiro (como
+// antes), para não herdar estado que o código pôs nele depois. Na primeira pintura (vazio), é o innerHTML de sempre.
+function vbMesclarFilhos(velho, novo) {
+  const a = [...velho.childNodes], b = [...novo.childNodes];
+  if (a.length !== b.length) { velho.replaceChildren(...b); return; }
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i], y = b[i];
+    if (x.isEqualNode(y)) continue;
+    if (x.nodeType === 3 && y.nodeType === 3) { x.nodeValue = y.nodeValue; continue; }
+    const mesmo = x.nodeType === 1 && y.nodeType === 1 && x.nodeName === y.nodeName && x.attributes.length === y.attributes.length
+      && [...y.attributes].every((at) => x.getAttribute(at.name) === at.value) && !/^(INPUT|SELECT|TEXTAREA|OPTION|IMG|VIDEO|CANVAS|IFRAME)$/.test(x.nodeName);
+    if (mesmo) vbMesclarFilhos(x, y); else x.replaceWith(y);
+  }
+}
+function vbTrocarConteudo(el, html) {
+  if (!el) return;
+  if (!el.firstChild || typeof document === 'undefined' || typeof document.createElement !== 'function') { el.innerHTML = html; return; }
+  const molde = document.createElement('template');
+  molde.innerHTML = html;
+  if (!molde.content) { el.innerHTML = html; return; }
+  vbMesclarFilhos(el, molde.content);
+}
+// Quem chama o varredor: no máximo uma vez por quadro, antes da pintura (requestAnimationFrame), e só quando algo grande
+// mudou na tela (um redesenho, uma tela que volta, uma troca em andamento).
+const VB_REPINTADOS = new Set();
+let vbVarrerPedido = 0, vbVarrerTudo = false;
+function vbPedirVarredura(tudo = false) {
+  vbVarrerTudo = vbVarrerTudo || tudo;
+  if (vbVarrerPedido || typeof requestAnimationFrame !== 'function') return;
+  vbVarrerPedido = requestAnimationFrame(() => {
+    vbVarrerPedido = 0;
+    const tudoAgora = vbVarrerTudo || vbVoando; vbVarrerTudo = false;
+    for (const el of VB_REPINTADOS) if (el.isConnected) vbCalarEntradas(el, true);
+    VB_REPINTADOS.clear();
+    vbCalarEntradas(document, tudoAgora);
+  });
+}
+const vbContarElementos = (n) => (n.nodeType === 1 ? 1 + (n.getElementsByTagName ? n.getElementsByTagName('*').length : 0) : 0);
+function vbVigiarEntradas(rs) {
+  let pedir = false;
+  for (const r of rs) {
+    if (r.type === 'attributes') { pedir = true; continue; }
+    let novos = 0; for (const n of r.addedNodes) novos += vbContarElementos(n);
+    if (!novos) continue;
+    // Redesenho: o conteúdo de algo que já existia foi trocado (o innerHTML do módulo com dado novo, o "acordar").
+    if (r.removedNodes.length && novos >= 20 && r.target?.nodeType === 1) VB_REPINTADOS.add(r.target);
+    if (novos >= 20 || vbVoando) pedir = true;
+  }
+  if (pedir) vbPedirVarredura();
 }
 // Cartão que vira ficha: sem View Transition (medido, a captura da tela custava ~50 ms num clique que levava ~190). O
 // clique segue direto; antes do primeiro quadro com a ficha aberta, a ficha parte do tamanho e do lugar do cartão e cresce
@@ -1853,14 +1980,23 @@ function vbInterceptarClique(e) {
   const alvo = e.target, op = vbOperacaoDoClique(alvo);
   if (op?.tipo === 'tela') vbAnotarTela(op.el);
   if (op?.tipo === 'ficha') { vbCrescerCartao(op); return; }
-  // Clique novo de troca no meio de outra: pula a de antes e este segue direto (a tela fica na última escolha).
-  if (op && vbPularTroca()) return;
+  // Clique novo de troca no meio de outra, antes de a tela nova ficar pronta: vale o último, na mesma troca (a tela do meio
+  // não chega a ser desenhada). Com a animação já correndo, a de antes é pulada e este abre a sua.
+  const ini0 = { bubbles: true, cancelable: true, composed: true, view: e.view, detail: e.detail, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, button: 0, buttons: e.buttons };
+  const repassar = () => { vbRepassando = true; try { alvo.dispatchEvent(new MouseEvent('click', ini0)); } finally { vbRepassando = false; } };
+  const v = vbTrocaAtual;
+  if (op && v && !v.morta && !v.pronta) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    v.atualizar = repassar; v.desde = vbAgora();
+    if (v.t && v.rodou) repassar(); // a troca já está esperando a tela: o item novo entra agora, ainda sem desenhar
+    return;
+  }
+  if (op && vbPularTroca()) { if (!vbPodeVoar()) return; }
   if (!op || !vbPodeVoar() || op.el.matches('a[href], [disabled], [aria-disabled="true"], .trancado') || op.el.closest('a[href]')) return;
   // A aba que já está aberta não troca nada: o clique segue direto.
   if (op.tipo === 'aba' && op.el.matches('[aria-selected="true"], [aria-checked="true"], [aria-current="true"], [aria-pressed="true"]')) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  const ini = { bubbles: true, cancelable: true, composed: true, view: e.view, detail: e.detail, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, button: 0, buttons: e.buttons };
-  vbTrocarTela(() => { vbRepassando = true; try { alvo.dispatchEvent(new MouseEvent('click', ini)); } finally { vbRepassando = false; } }, op);
+  vbTrocarTela(repassar, op);
 }
 
 // 2) Dados antes do clique.
@@ -1903,6 +2039,16 @@ function vbAnotarTela(el) {
   const id = vbIdDoItem(el); if (!id) return;
   try { const u = JSON.parse(localStorage.getItem('vybe.fluido.usos') || '{}'); u[id] = (u[id] || 0) + 1; localStorage.setItem('vybe.fluido.usos', JSON.stringify(u)); } catch { /* sem armazenamento: só não conta */ }
 }
+// Ler a resposta também é espera: medido com CPU 4x, o pedido que pegou carona numa pré-busca já pronta não segurava
+// nada, e o json() de uma resposta grande levava quase 1 s. A foto saía com o "Carregando…" na tela.
+function vbLerNaTroca(r) {
+  if (!r || typeof r !== 'object') return r;
+  for (const k of ['json', 'text']) {
+    const f = r[k]; if (typeof f !== 'function') continue;
+    try { r[k] = function vbLer() { return vbEsperarNaTroca(f.apply(r, arguments)); }; } catch { /* resposta sem como trocar o método */ }
+  }
+  return r;
+}
 function vbEmbrulharFetch(original) {
   return function vbFetch(rec, op) {
     const url = typeof rec === 'string' || (typeof URL !== 'undefined' && rec instanceof URL) ? String(rec) : rec?.url;
@@ -1913,16 +2059,18 @@ function vbEmbrulharFetch(original) {
     const daPagina = !vbPrebuscando;
     if (daPagina) VB_VISTO.add(chave);
     // Carona numa pré-busca ainda no ar: é o dado que a troca pode esperar um pouco.
-    const carona = (pr) => { if (daPagina && VB_PRE_NO_AR.has(pr)) { const x = { t: vbAgora(), p: pr }; VB_PENDENTES.add(x); const s = () => VB_PENDENTES.delete(x); pr.then(s, s); } return pr.then(vbCopia); };
+    // Todo pedido da página entra na espera da troca (a foto do "depois" só sai com a resposta dele já na tela).
+    const copia = daPagina ? (r) => vbLerNaTroca(vbCopia(r)) : vbCopia;
+    const carona = (pr) => { if (daPagina) vbEsperarNaTroca(pr); return pr.then(copia); };
     const g = daPagina && VB_GUARDADO.get(chave);
     if (g) { VB_GUARDADO.delete(chave); if (Date.now() - g.t < VB_PRE_MS) return carona(g.p); }
     const voando = VB_NO_AR.get(chave);
     if (voando) return carona(voando);
     const p = original(rec, op);
-    VB_NO_AR.set(chave, p); if (!daPagina) VB_PRE_NO_AR.add(p);
+    VB_NO_AR.set(chave, p); if (!daPagina) VB_PRE_NO_AR.add(p); else vbEsperarNaTroca(p);
     const solta = () => { if (VB_NO_AR.get(chave) === p) VB_NO_AR.delete(chave); VB_PRE_NO_AR.delete(p); };
     p.then(solta, solta);
-    return p.then(vbCopia);
+    return p.then(copia);
   };
 }
 // Pede antes; não pede o que a página já pediu alguma vez, nem o que está guardado ou no ar. Só GET, com o mesmo crachá.
@@ -1973,8 +2121,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof w
   document.addEventListener('pointerover', quer, { passive: true });
   document.addEventListener('focusin', quer);
   document.addEventListener('visibilitychange', vbAcordarIntervalos);
+  // Vigia das animações de entrada: o que entra ou sai da árvore, o "hidden" de qualquer tela, a classe do body (o Hoje
+  // volta por ela) e o display das telas antigas (#painel-…, .container).
+  if (typeof MutationObserver === 'function') {
+    const ligar = () => {
+      if (!document.body) return;
+      new MutationObserver(vbVigiarEntradas).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+      const mo = new MutationObserver(vbVigiarEntradas);
+      mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      for (const el of document.querySelectorAll('body > [id^="painel-"], body > .container')) mo.observe(el, { attributes: true, attributeFilter: ['style'] });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar, { once: true }); else ligar();
+    window.addEventListener('load', () => vbPedirVarredura(), { once: true });
+  }
   // Depois que a tela inicial assenta, com o navegador folgado: os 3 módulos mais abertos nesta máquina.
   const folga = (f) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 8000 }) : setTimeout(f, 3000));
   window.addEventListener('load', () => setTimeout(() => folga(() => { try { vbPreBuscarMaisUsados(3); } catch { /* segue */ } }), 4000), { once: true });
 }
-if (typeof globalThis !== 'undefined') Object.assign(globalThis, { vbTrocarTela, vbPodeVoar, vbOperacaoDoClique, vbCrescerCartao, vbInterceptarClique, vbEmbrulharFetch, vbChaveDoPedido, vbPreBuscar, vbPreBuscarItem, vbPreBuscarMaisUsados, vbIntervalo, vbAcordarIntervalos, VB_DADOS_DE, vbEsperaveis: () => VB_PENDENTES.size });
+if (typeof globalThis !== 'undefined') Object.assign(globalThis, { vbTrocarTela, vbPodeVoar, vbOperacaoDoClique, vbCrescerCartao, vbInterceptarClique, vbEmbrulharFetch, vbChaveDoPedido, vbPreBuscar, vbPreBuscarItem, vbPreBuscarMaisUsados, vbIntervalo, vbAcordarIntervalos, VB_DADOS_DE, vbEsperarNaTroca, vbEsperarPronto, vbCalarEntradas, vbVigiarEntradas, vbTrocarConteudo, vbLerNaTroca, vbEsperaveis: () => VB_NA_TROCA.size });

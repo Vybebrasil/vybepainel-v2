@@ -1889,7 +1889,7 @@
     // as outras abas do RH e a Academy vão para o esqueleto E (htmlPainelE, pelo htmlPainel).
     const pj2 = v2pj(), foco = pj2 && document.activeElement?.id === 'pj2-busca';
     janela.className = 'vp-janela' + (pj2 ? ' v2p-janela d3m-c-janela' : E.has(estado.aba) ? ' d3m-e-pes-janela' : V2.has(estado.aba) ? ' v2p-janela' : '');
-    janela.innerHTML = pj2 ? painelPj2() : htmlPainel();
+    (globalThis.vbTrocarConteudo || ((e, h) => { e.innerHTML = h; }))(janela, pj2 ? painelPj2() : htmlPainel()); // só o que mudou (vybe-core.js)
     if (foco) { const b = janela.querySelector('#pj2-busca'); b?.focus(); try { b?.setSelectionRange(b.value.length, b.value.length); } catch { /* campo sem seleção */ } }
     const novo = janela.querySelector?.('.vp-corpo'); if (novo) novo.scrollTop = rolagem;
   }

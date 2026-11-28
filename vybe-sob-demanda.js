@@ -63,6 +63,8 @@ function carregarSobDemanda(grupo) {
     if (typeof showToast === 'function') showToast('Não foi possível abrir esta parte do painel. Confira a conexão e tente de novo.', 'error', 6000);
     throw erro;
   });
+  // A troca de tela (vybe-core.js, vbTrocarTela) espera o arquivo chegar antes de tirar a foto da tela nova.
+  globalThis.vbEsperarNaTroca?.(SOB_DEMANDA_CARGAS[grupo]);
   return SOB_DEMANDA_CARGAS[grupo];
 }
 

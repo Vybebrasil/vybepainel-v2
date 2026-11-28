@@ -524,7 +524,7 @@
     if (c) return laranjaHtml(c) + canaisDoCliente(c);
     return laranjaHtml(null) + (estado.visao === 'hoje' ? historicoRotinaHtml() + `<div class="d3m-cons mdq-como"><div class="d3m-cons-cab"><b>Como a rotina funciona</b></div><p class="md-nota">Os alertas vêm dos números do Meta de cada cliente (7 dias até ontem e o dia de ontem). A rotina vale para o dia, a semana ou o início do mês. O check guarda quem fez e quando, para os quatro donos verem.</p></div>` : canaisDaCarteira() + comoTrabalha());
   }
-  function pintarLado() { const l = janela?.querySelector('#md-lado'); if (l) l.innerHTML = ladoHtml(); }
+  function pintarLado() { const l = janela?.querySelector('#md-lado'); if (l) (globalThis.vbTrocarConteudo || ((e, h) => { e.innerHTML = h; }))(l, ladoHtml()); }
 
   function subtitulo() {
     if (estado.carregando) return 'buscando os clientes';
@@ -548,11 +548,11 @@
     if (estado.visao === 'hoje') {
       const folha = janela.querySelector('.md-folha'); if (!folha) return pintar();
       const foco = document.activeElement?.dataset?.mdCheck;
-      folha.innerHTML = folhaRotinaHtml();
+      (globalThis.vbTrocarConteudo || ((e, h) => { e.innerHTML = h; }))(folha, folhaRotinaHtml()); // só o que mudou (vybe-core.js)
       if (foco) janela.querySelector(`[data-md-check="${CSS.escape(foco)}"]`)?.focus();
     } else {
       const alvo = janela.querySelector('#md-lista'); if (!alvo) return pintar();
-      alvo.innerHTML = listaHtml();
+      (globalThis.vbTrocarConteudo || ((e, h) => { e.innerHTML = h; }))(alvo, listaHtml());
       janela.querySelectorAll('[data-md-filtro]').forEach((b) => { b.setAttribute('aria-checked', String(b.dataset.mdFiltro === estado.filtro)); const x = b.querySelector('b'); if (x) x.textContent = n[b.dataset.mdFiltro]; });
       const cab = janela.querySelector('.mdq-cab-lista'); if (cab) cab.outerHTML = cabListaHtml();
     }
