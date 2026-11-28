@@ -173,7 +173,7 @@ function controlesDeSaida() {
     escritorioNivelAudio: { parar() {}, iniciar() {} }, escritorioPararVozes() {}, atualizarDockEscritorio() {},
     document: { getElementById: () => null }, console: { warn() {} },
     escritorioComPrazo: p => p, escritorioMotorVoz: async () => {}, escritorioPrefsAudio: () => ({}), escritorioLimiteTela: () => ({}),
-    escritorioTentarVozDeNovo: () => { tentativas++; },
+    escritorioTentarVozDeNovo: () => { tentativas++; }, escritorioFecharPreviaTela() {},
   });
   r.e.chamada.leave = async () => { saiu++; };
   for (const n of ['sairChamadaEscritorio', 'entrarChamadaEscritorio', 'escritorioConversaAutomatica']) vm.runInContext(fonte(office, n), c);

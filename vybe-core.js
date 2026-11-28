@@ -1947,7 +1947,8 @@ const VB_INTERVALOS = new Set();
 function vbIntervalo(fn, ms, { quando } = {}) {
   const escondida = () => typeof document !== 'undefined' && document.hidden;
   const t = { ms, id: 0, parado: false,
-    tique() { if (escondida() || (quando && !quando())) return; fn(); },
+    // Transmitindo a tela com o Vybe OS fora de vista (vybe-escritorio.js), pinturas de tela esperam a volta.
+    tique() { if (escondida() || globalThis.vbTransmitindoFora?.() || (quando && !quando())) return; fn(); },
     ligar() { if (!t.id && !t.parado && !escondida()) t.id = setInterval(t.tique, ms); },
     desligar() { if (t.id) { clearInterval(t.id); t.id = 0; } },
     parar() { t.parado = true; t.desligar(); VB_INTERVALOS.delete(t); } };

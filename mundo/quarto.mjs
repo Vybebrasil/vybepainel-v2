@@ -787,7 +787,8 @@ export function abrirQuarto(canvas, { quarto = {}, vitrine = false } = {}) {
 
   // ---------- desenho sob demanda ----------
   let vivo = true, pedido = 0, ultimo = 0, sombraSuja = true, visivel = true;
-  function sujar(sombra = false) { if (sombra) sombraSuja = true; if (!pedido && vivo && visivel && !document.hidden) pedido = requestAnimationFrame(passo); }
+  // Transmitindo a tela com o Vybe OS fora de vista (vybe-escritorio.js): não pede quadro; o foco de volta redesenha.
+  function sujar(sombra = false) { if (sombra) sombraSuja = true; if (!pedido && vivo && visivel && !document.hidden && !globalThis.vbTransmitindoFora?.()) pedido = requestAnimationFrame(passo); }
   const v = new THREE.Vector3();
   const etiquetas = [];
   function rotular(el, x, y, z, r) { v.set(x, y, z).project(camera); el.style.transform = `translate(-50%,-100%) translate(${((v.x * .5 + .5) * r.width).toFixed(1)}px,${((-v.y * .5 + .5) * r.height).toFixed(1)}px)`; }
@@ -834,6 +835,7 @@ export function abrirQuarto(canvas, { quarto = {}, vitrine = false } = {}) {
   io?.observe(canvas);
   const aoVoltarAba = () => { if (!document.hidden) sujar(true); };
   document.addEventListener('visibilitychange', aoVoltarAba);
+  window.addEventListener('focus', aoVoltarAba);
 
   // ---------- controles: arrastar gira, roda e pinça aproximam, clique no piso leva o boneco ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -973,7 +975,7 @@ export function abrirQuarto(canvas, { quarto = {}, vitrine = false } = {}) {
     destruir() {
       vivo = false; if (pedido) cancelAnimationFrame(pedido); pedido = 0; clearInterval(relogio); pararEdicao();
       window.removeEventListener('keydown', teclaAndar); window.removeEventListener('keyup', soltarAndar); try { globalThis.escritorioPararTeclado?.(); } catch { /* sem o motor */ }
-      ro.disconnect(); io?.disconnect(); document.removeEventListener('visibilitychange', aoVoltarAba);
+      ro.disconnect(); io?.disconnect(); document.removeEventListener('visibilitychange', aoVoltarAba); window.removeEventListener('focus', aoVoltarAba);
       for (const b of pessoas.values()) b.el.remove(); pessoas.clear();
       liberar(cena); acabamento.destruir(); renderer.dispose();
     },

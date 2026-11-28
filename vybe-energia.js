@@ -17,12 +17,26 @@ function vbPausarLacos() {
     try { if (a.playState === "running" && a.effect?.getTiming?.().iterations === Infinity) { a.pause(); vbPausadas.add(a); } } catch { /* animação já removida */ }
   }
 }
+// Transmitindo a tela com o Vybe OS fora de vista (vybe-escritorio.js): os laços param como no ocioso, mas o mouse
+// passando por cima da janela sem foco não religa; só voltar ao Vybe OS ou parar de transmitir (Paulo, 28/11/2026).
+let vbPorTela = false, vbVarreduraTela = null;
+function vbReligarLacos() {
+  for (const a of vbPausadas) { try { a.play(); } catch { /* elemento saiu da tela */ } }
+  vbPausadas.clear();
+}
+function vbPausarPorTela(sim) {
+  sim = Boolean(sim);
+  if (sim === vbPorTela) return;
+  vbPorTela = sim;
+  clearInterval(vbVarreduraTela); vbVarreduraTela = null;
+  if (sim) { vbPausarLacos(); vbVarreduraTela = setInterval(vbPausarLacos, 5000); return; }
+  if (!vbOcioso()) vbReligarLacos();
+}
 function vbAcordar() {
   if (vbOcioso()) {
     document.documentElement.classList.remove("vb-ocioso");
     clearInterval(vbVarredura); vbVarredura = null;
-    for (const a of vbPausadas) { try { a.play(); } catch { /* elemento saiu da tela */ } }
-    vbPausadas.clear();
+    if (!vbPorTela) vbReligarLacos();
   }
   clearTimeout(vbOciosoTimer);
   vbOciosoTimer = setTimeout(() => {

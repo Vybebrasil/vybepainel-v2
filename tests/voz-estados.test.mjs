@@ -57,7 +57,7 @@ function montar({ e: extra = {}, online = true } = {}) {
     escritorioTocarVozes() {}, escritorioPararVozes() {}, escritorioFiltroVoz: { geracao: 0 }, escritorioOutraAbaConectada: () => false,
     escritorioDiagnosticarMic: async () => ({ tipo: 'negado', titulo: 'O navegador bloqueou o microfone', dica: 'Clique no cadeado.' }),
     aplicarQualidadeTelaEscritorio: vazio, escritorioQuererMicrofone(v) { e.microfoneQuer = v; }, tentarEntrarDeNovoEscritorio() {}, conectarEscritorio() {}, abrirEscritorio() {},
-    escritorioOuvindo: () => [],
+    escritorioOuvindo: () => [], escritorioFecharPreviaTela() {},
   });
   for (const n of ['escritorioCanal', 'escritorioFaseChamada', 'escritorioMidiaChamada', 'escritorioTextoTransicao', 'escritorioEstadoChamada', 'escritorioTentarChamadaDeNovo',
     'escritorioTelaParou', 'escritorioMudancaNaSala', 'escritorioTextoMudancaSala', 'escritorioAvisoNaSala', 'escritorioComPrazo', 'entrarChamadaEscritorio', 'escritorioConversaAutomatica',
