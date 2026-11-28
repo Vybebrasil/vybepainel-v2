@@ -4022,7 +4022,7 @@
     const ida = (async () => {
     const hoje = mundo?.diaNaBahia?.() || hojeIso();
     try {
-      const r = await fetch(`/api/painel?area=captacoes&semana=${hoje}&dias=7`, { credentials: 'same-origin', cache: 'no-store' });
+      const r = await fetch(`/api/painel?area=captacoes&semana=${hoje}&dias=7`, { credentials: 'same-origin', cache: 'no-store', vbGuardar: true });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d?.error || 'Agenda indisponível.');
       agendaEventos = (d.agenda || []).filter((e) => e.dia >= hoje); agendaEm = Date.now(); agendaErro = '';
@@ -4036,6 +4036,8 @@
     try { return await ida; } finally { if (agendaIndo === ida) agendaIndo = null; }
   }
   document.addEventListener('vybe-datas-prontas', () => pintarAgenda());
+  // A agenda abre com a última guardada (vybe-cache-local.js); a do servidor, se for outra, entra quieta (sem "Carregando").
+  globalThis.vbCacheLocal?.aoMudar?.('captacoes', () => { carregarAgenda(true); });
   function pintarAgenda() {
     const el = hud.querySelector('#vv-agenda-lista'); if (!el || !agendaEventos) return;
     pintarRoteiros();
@@ -6595,6 +6597,9 @@
       const naAbertura = !sincronizar.abriu; sincronizar.abriu = true;
       setTimeout(() => { redirecionando = false; if (typeof openModeGate === 'function') openModeGate(); setTimeout(() => usarTrilho(naAbertura ? 'hoje' : 'predio'), 300); }, 0);
     }
+    // Enquanto volta ao mundo (o portão reabre no instante seguinte), a tela fica como está. Antes o mundo saía e voltava:
+    // na entrada, quando o Escritório liga por baixo, o Hoje inteiro sumia num quadro escuro e reaparecia (28/11/2026).
+    if (redirecionando) return;
     const modulo = ligado && autenticado && !gateAberto && !andarAberto && quadro !== 'escritorio';
     // Lobby: antes do login, Irecê ao vivo atrás do portão (vale para os dois modos; a escolha é no portão).
     const lobby = !semWebGL && !autenticado && !!document.getElementById('login-gate');
@@ -6645,13 +6650,28 @@
     sincronizar();
     // A vista vai depois de o 3D terminar de montar (clientes, presença, câmera inicial); antes, a câmera inicial
     // da maquete passava por cima e o "Prédio" do menu abria o elevador com a câmera longe.
-    const aplicar = () => { if (!mundo || !centroAberto) return; mundo.pausar(false); hud.querySelector(`[data-vista="${vista}"]`)?.click(); ajustarAreaLivre(); };
-    Promise.resolve(carregar()).then(() => setTimeout(aplicar, 250));
+    // Primeira abertura (Paulo, 28/11/2026: "o Centro pisca"): o 3D monta em etapas (céu vazio com o aviso, mapa em tela
+    // cheia, painel com o cartão ainda escuro e os rótulos fora do lugar, cena final). Enquanto monta, a tela fica num
+    // lugar só (o fundo do painel com o aviso "Montando o Centro…"; menu e dock no lugar) e a cena entra num esmaecer só
+    // quando está pronta. Da segunda vez o mundo já existe e abre direto.
+    const montando = !mundo;
+    if (montando) body.classList.add('mundo-montando');
+    const mostrar = () => {
+      if (!body.classList.contains('mundo-montando')) return;
+      body.classList.add('mundo-montou'); body.classList.remove('mundo-montando');
+      setTimeout(() => body.classList.remove('mundo-montou'), 400);
+    };
+    const aplicar = () => {
+      if (!mundo || !centroAberto) { mostrar(); return; }
+      mundo.pausar(false); hud.querySelector(`[data-vista="${vista}"]`)?.click(); ajustarAreaLivre();
+      if (montando) requestAnimationFrame(() => requestAnimationFrame(mostrar));
+    };
+    Promise.resolve(carregar()).then(() => setTimeout(aplicar, 250), mostrar);
   }
   function fecharCentro() {
     if (!centroAberto) return;
     centroAberto = false; centroCheio = false; fecharPlaca();
-    body.classList.remove('mundo-predio', 'mundo-cerebro', 'd3c-painel', 'd3c-cheio');
+    body.classList.remove('mundo-predio', 'mundo-cerebro', 'd3c-painel', 'd3c-cheio', 'mundo-montando', 'mundo-montou');
     try { mundo?.cerebro?.(false); } catch {}
     mundo?.pausar(true); if (cartao()) cartao().hidden = true;
     sincronizar();

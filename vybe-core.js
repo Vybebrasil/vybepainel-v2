@@ -1872,9 +1872,18 @@ function vbCalarEntradas(raiz, tudo = false) {
 // animações. vbTrocarConteudo(el, html) monta o HTML novo fora da tela e compara nó a nó com o que está lá: o que é igual
 // fica (o mesmo elemento, sem piscar), o que mudou é trocado. Elemento com atributo diferente é trocado inteiro (como
 // antes), para não herdar estado que o código pôs nele depois. Na primeira pintura (vazio), é o innerHTML de sempre.
+// Nó que outro módulo pôs dentro da tela (ex.: o botão "Gerar relatório", vybe-relatorio.js) leva data-vb-fixo: a troca
+// não conta com ele nem o tira (antes ele sumia a cada dado novo e voltava meio segundo depois).
+const vbFixo = (n) => n.nodeType === 1 && typeof n.hasAttribute === 'function' && n.hasAttribute('data-vb-fixo');
 function vbMesclarFilhos(velho, novo) {
-  const a = [...velho.childNodes], b = [...novo.childNodes];
-  if (a.length !== b.length) { velho.replaceChildren(...b); return; }
+  const todos = [...velho.childNodes], fixos = todos.filter(vbFixo);
+  const a = fixos.length ? todos.filter((n) => !vbFixo(n)) : todos, b = [...novo.childNodes];
+  if (a.length !== b.length) {
+    const lugar = fixos.map((f) => { let p = f.previousSibling; while (p && vbFixo(p)) p = p.previousSibling; return [f, p ? a.indexOf(p) : -1]; });
+    velho.replaceChildren(...b);
+    for (const [f, i] of lugar) { if (i < 0) velho.prepend(f); else if (b[i]?.parentNode === velho) b[i].after(f); }
+    return;
+  }
   for (let i = 0; i < a.length; i++) {
     const x = a[i], y = b[i];
     if (x.isEqualNode(y)) continue;
@@ -2005,16 +2014,30 @@ const VB_GUARDADO = new Map(); // chave -> { t, p }: resposta pedida antes, usad
 const VB_NO_AR = new Map();    // chave -> promessa do pedido GET igual em andamento
 // O que cada item do menu pede na primeira vez que abre (medido na demo, 27/11/2026). Só o que a página ainda não pediu
 // nenhuma vez é pré-buscado: módulo já aberto guarda os próprios dados e não pede de novo, e a pré-busca seria pedido a mais.
+// Conferido de novo abrindo cada módulo (28/11/2026): o Comercial pede a aba com o mês e os postos dos Planejamentos vêm de
+// acao=operacao. Os endereços antigos (area=comercial e area=planejamentos sozinhos) nunca eram pedidos pela tela: a
+// pré-busca deles era pedido a mais. Endereço com data é função (o mês de hoje, na Bahia, como o módulo calcula).
+const vbMesDaBahia = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7); } catch { return new Date().toISOString().slice(0, 7); } };
 const VB_DADOS_DE = {
   // Produção fica de fora: os dados dela (area=vybes) já chegam com o Hoje, e pré-buscar de novo era pedido pesado a mais.
   clientes: ['/api/painel?area=clientes'],
   carteira: ['/api/painel?area=carteira'], midia: ['/api/painel?area=midia&acao=carteira'],
-  funil: ['/api/painel?area=comercial'], planejamentos: ['/api/painel?area=planejamentos'],
+  funil: [() => `/api/painel?area=comercial&aba=funil&mes=${vbMesDaBahia()}&periodo=mensal`],
+  pacotes: ['/api/painel?area=comercial&aba=pacotes'], orcamentos: ['/api/painel?area=comercial&aba=orcamentos'],
+  planejamentos: ['/api/painel?area=planejamentos&acao=operacao'],
+  produtividade: ['/api/painel?area=setor_pessoas&aba=produtividade'],
   // O ícone do setor (menu estreito) abre a listinha: quem passa o mouse nele já ganha o módulo mais aberto do setor.
   'setor:clientes': ['/api/painel?area=clientes'],
   'setor:midia': ['/api/painel?area=midia&acao=carteira'], 'setor:financas': ['/api/painel?area=financeiro'],
 };
 for (const f of ['fin_hoje', 'fin_movimento', 'fin_clientes', 'fin_pessoas', 'fin_assinaturas', 'fin_analise', 'fin_projecao', 'fin_fechamento']) VB_DADOS_DE[f] = ['/api/painel?area=financeiro'];
+for (const f of ['onboarding', 'contratos', 'churn']) VB_DADOS_DE[f] = ['/api/painel?area=carteira'];
+// Cada setor e os módulos dele que a pré-busca no ocioso enche (o setor que a pessoa não pode abrir vem trancado no menu).
+const VB_SETOR_MODULOS = {
+  'setor:producao': ['planejamentos'], 'setor:clientes': ['clientes', 'carteira'], 'setor:comercial': ['funil', 'pacotes', 'orcamentos'],
+  'setor:financas': ['fin_hoje'], 'setor:midia': ['midia'], 'setor:pessoas': ['produtividade'],
+};
+const vbEndereco = (u) => (typeof u === 'function' ? u() : u);
 // Cada quem lê a própria cópia da resposta (quem não tem clone, como um dublê de teste, recebe a mesma).
 const vbCopia = (r) => (r && typeof r.clone === 'function' ? r.clone() : r);
 const VB_VISTO = new Set();     // pedidos que a própria página já fez (não a pré-busca)
@@ -2055,24 +2078,47 @@ function vbEmbrulharFetch(original) {
     const chave = vbChaveDoPedido(url);
     if (!chave) return original(rec, op);
     const metodo = String(op?.method || (typeof rec === 'object' && rec?.method) || 'GET').toUpperCase();
-    if (metodo !== 'GET') { const area = vbAreaDe(chave); for (const k of [...VB_GUARDADO.keys()]) if (vbAreaDe(k) === area) VB_GUARDADO.delete(k); return original(rec, op); }
+    if (metodo !== 'GET') {
+      // Gravou: o guardado da área (e das que dependem dela) sai da memória e do cache local (vybe-cache-local.js).
+      const areas = vbAreasAfetadas(vbAreaDe(chave));
+      for (const k of [...VB_GUARDADO.keys()]) if (areas.includes(vbAreaDe(k))) VB_GUARDADO.delete(k);
+      try { globalThis.vbCacheLocal?.invalidar?.(areas); } catch { /* sem cache local: só a memória */ }
+      return original(rec, op);
+    }
     const daPagina = !vbPrebuscando;
     if (daPagina) VB_VISTO.add(chave);
-    // Carona numa pré-busca ainda no ar: é o dado que a troca pode esperar um pouco.
-    // Todo pedido da página entra na espera da troca (a foto do "depois" só sai com a resposta dele já na tela).
-    const copia = daPagina ? (r) => vbLerNaTroca(vbCopia(r)) : vbCopia;
-    const carona = (pr) => { if (daPagina) vbEsperarNaTroca(pr); return pr.then(copia); };
-    const g = daPagina && VB_GUARDADO.get(chave);
-    if (g) { VB_GUARDADO.delete(chave); if (Date.now() - g.t < VB_PRE_MS) return carona(g.p); }
-    const voando = VB_NO_AR.get(chave);
-    if (voando) return carona(voando);
-    const p = original(rec, op);
-    VB_NO_AR.set(chave, p); if (!daPagina) VB_PRE_NO_AR.add(p); else vbEsperarNaTroca(p);
-    const solta = () => { if (VB_NO_AR.get(chave) === p) VB_NO_AR.delete(chave); VB_PRE_NO_AR.delete(p); };
-    p.then(solta, solta);
-    return p.then(copia);
+    // O pedido de verdade. conta = entra na espera da troca (a foto do "depois" só sai com a resposta dele já na tela);
+    // a revalidação por trás do cache local não conta: quem segura a troca é o guardado, que chega em milissegundos.
+    const rede = (conta) => {
+      const carona = (pr) => { if (conta) vbEsperarNaTroca(pr); return pr.then(vbCopia); };
+      const g = daPagina && VB_GUARDADO.get(chave);
+      if (g) { VB_GUARDADO.delete(chave); if (Date.now() - g.t < VB_PRE_MS) return carona(g.p); }
+      const voando = VB_NO_AR.get(chave);
+      if (voando) return carona(voando);
+      const p = original(rec, op);
+      VB_NO_AR.set(chave, p); if (!daPagina) VB_PRE_NO_AR.add(p); else if (conta) vbEsperarNaTroca(p);
+      const solta = () => { if (VB_NO_AR.get(chave) === p) VB_NO_AR.delete(chave); VB_PRE_NO_AR.delete(p); };
+      p.then(solta, solta);
+      return p.then(vbCopia);
+    };
+    // Cache local (vybe-cache-local.js): só o pedido que o módulo marcou com vbGuardar (ele sabe se repintar quieto
+    // quando o dado mudar). O guardado chega na hora; o fresco vem por trás.
+    const cl = daPagina && op?.vbGuardar ? globalThis.vbCacheLocal : null;
+    if (cl?.servir) {
+      const g = VB_GUARDADO.get(chave);
+      const naMemoria = VB_NO_AR.has(chave) || Boolean(g && Date.now() - g.t < VB_PRE_MS);
+      return vbEsperarNaTroca(cl.servir(chave, rede, { naMemoria })).then(vbLerNaTroca);
+    }
+    return daPagina ? rede(true).then(vbLerNaTroca) : rede(false);
   };
 }
+// Gravar numa área muda o que outras mostram: o guardado delas sai junto (memória e cache local).
+const VB_DEPENDENTES = {
+  clientes: ['carteira', 'planejamentos', 'aprovacoes', 'midia'], carteira: ['clientes', 'comercial'],
+  comercial: ['financeiro', 'carteira'], crm: ['comercial'], financeiro: ['comercial'],
+  planejamentos: ['aprovacoes'], captacoes: ['aprovacoes'], metas: ['carteira'],
+};
+function vbAreasAfetadas(area) { return area ? [area, ...(VB_DEPENDENTES[area] || [])] : []; }
 // Pede antes; não pede o que a página já pediu alguma vez, nem o que está guardado ou no ar. Só GET, com o mesmo crachá.
 function vbPreBuscar(url, buscar = typeof window !== 'undefined' ? window.fetch : null) {
   const chave = vbChaveDoPedido(url);
@@ -2083,13 +2129,17 @@ function vbPreBuscar(url, buscar = typeof window !== 'undefined' ? window.fetch 
   const orig = VB_NO_AR.get(chave) || p;
   VB_GUARDADO.set(chave, { t: Date.now(), p: orig });
   // Pedido que falhou não fica guardado.
-  Promise.resolve(orig).then((r) => { if (!r || !r.ok) VB_GUARDADO.delete(chave); }, () => VB_GUARDADO.delete(chave));
+  Promise.resolve(orig).then((r) => {
+    if (!r || !r.ok) VB_GUARDADO.delete(chave);
+    // Quem tem cache local guarda também no disco: a próxima entrada já abre com isto (vybe-cache-local.js).
+    try { globalThis.vbCacheLocal?.guardarResposta?.(chave, r); } catch { /* sem cache local */ }
+  }, () => VB_GUARDADO.delete(chave));
   return true;
 }
 function vbPreBuscarItem(el) {
   if (!el || el.classList?.contains('trancado')) return 0;
   const id = vbIdDoItem(el), lista = VB_DADOS_DE[id] || [];
-  let n = 0; for (const u of lista) if (vbPreBuscar(u)) n++;
+  let n = 0; for (const u of lista) if (vbPreBuscar(vbEndereco(u))) n++;
   return n;
 }
 function vbPreBuscarMaisUsados(n = 3) {
@@ -2097,6 +2147,60 @@ function vbPreBuscarMaisUsados(n = 3) {
   const ids = Object.entries(usos).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, n).map(([id]) => id);
   for (const id of ids) vbPreBuscarItem({ dataset: id.startsWith('visao:') ? { visaoSetor: id.slice(6) } : { trilho: id } });
   return ids;
+}
+
+// PRÉ-BUSCA NO OCIOSO DE TODOS OS MÓDULOS (Paulo, 28/11/2026: "abrir na hora com o último dado"). Depois que o Hoje
+// assenta, cada módulo que a pessoa pode abrir (o que vem trancado no menu fica de fora) é buscado e guardado no cache
+// local, um de cada vez e só com o navegador folgado: requestIdleCallback antes de cada um, e o próximo só sai depois de
+// o anterior chegar. Para com a aba escondida (volta quando ela aparecer) e com a rede lenta ou em economia de dados
+// (2g/3g, saveData); espera com gente mexendo (clique, tecla, rolagem nos últimos 1,5 s) ou com uma troca de tela no meio.
+// Não repete o que está fresco no disco (vbCacheLocal.precisa) nem o que a página já pediu. Sem cache local não roda:
+// buscar tudo só para a memória (20 s) seria pedido jogado fora.
+const VB_GESTO_MS = 1500;
+let vbUltimoGesto = 0;
+function vbRedeFolgada(nav = typeof navigator !== 'undefined' ? navigator : null) {
+  const c = nav?.connection; if (!c) return true;
+  return !c.saveData && !/(^|-)(2g|3g)$/.test(String(c.effectiveType || ''));
+}
+function vbMotivoParaParar() {
+  if (typeof document !== 'undefined' && document.hidden) return 'escondida';
+  if (!vbRedeFolgada()) return 'rede';
+  return '';
+}
+const vbOcupado = () => vbVoando || VB_NA_TROCA.size > 0 || Date.now() - vbUltimoGesto < VB_GESTO_MS;
+function vbModulosQuePode(raiz = typeof document !== 'undefined' ? document : null) {
+  const ids = [];
+  for (const el of raiz?.querySelectorAll?.('.vv-trilho [data-trilho]') || []) {
+    if (el.classList?.contains('trancado')) continue;
+    const id = el.dataset?.trilho || '';
+    for (const m of VB_SETOR_MODULOS[id] || (VB_DADOS_DE[id] ? [id] : [])) if (!ids.includes(m)) ids.push(m);
+  }
+  return ids;
+}
+let vbPreTudo = null;
+function vbPreBuscarTudo({ ocioso, buscar = typeof window !== 'undefined' ? window.fetch : null, raiz } = {}) {
+  const cl = globalThis.vbCacheLocal;
+  if (vbPreTudo) return vbPreTudo;
+  if (!buscar || !cl?.pode) return Promise.resolve({ feitos: 0, motivo: 'sem cache local' });
+  const esperar = ocioso || ((f) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 200)));
+  const folga = () => new Promise((ok) => esperar(ok));
+  vbPreTudo = (async () => {
+    const urls = [...new Set(vbModulosQuePode(raiz).flatMap((id) => (VB_DADOS_DE[id] || []).map(vbEndereco)))];
+    let feitos = 0;
+    for (const u of urls) {
+      const chave = vbChaveDoPedido(u);
+      if (!chave || !cl.pode(chave) || VB_VISTO.has(chave) || VB_NO_AR.has(chave)) continue;
+      for (let i = 0; i < 40; i++) { await folga(); if (vbMotivoParaParar() || !vbOcupado()) break; }
+      const motivo = vbMotivoParaParar(); if (motivo) return { feitos, motivo };
+      if (!(await cl.precisa(chave))) continue;
+      let p; vbPrebuscando = true;
+      try { p = buscar(chave, { credentials: 'same-origin', cache: 'no-store' }); } catch { p = null; } finally { vbPrebuscando = false; }
+      const r = await Promise.resolve(p).catch(() => null);
+      if (r) { await cl.guardarResposta(chave, r); feitos++; }
+    }
+    return { feitos, motivo: '' };
+  })().finally(() => { vbPreTudo = null; });
+  return vbPreTudo;
 }
 
 // 3) Intervalos que dormem.
@@ -2134,8 +2238,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof w
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar, { once: true }); else ligar();
     window.addEventListener('load', () => vbPedirVarredura(), { once: true });
   }
-  // Depois que a tela inicial assenta, com o navegador folgado: os 3 módulos mais abertos nesta máquina.
+  // Depois que a tela inicial assenta, com o navegador folgado: com cache local, todos os módulos que a pessoa pode
+  // abrir (um de cada vez); sem ele, os 3 mais abertos nesta máquina, como antes.
+  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => { vbUltimoGesto = Date.now(); }, { capture: true, passive: true });
   const folga = (f) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 8000 }) : setTimeout(f, 3000));
-  window.addEventListener('load', () => setTimeout(() => folga(() => { try { vbPreBuscarMaisUsados(3); } catch { /* segue */ } }), 4000), { once: true });
+  const preTudo = () => vbPreBuscarTudo().then((r) => { if (r?.motivo === 'escondida') document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(preTudo, 2000); }, { once: true }); }).catch(() => {});
+  window.addEventListener('load', () => setTimeout(() => folga(() => {
+    try { const cl = globalThis.vbCacheLocal, e = cl?.estado?.(); if (e && !e.quebrado && e.ctx) preTudo(); else vbPreBuscarMaisUsados(3); } catch { /* segue */ }
+  }), 4000), { once: true });
 }
-if (typeof globalThis !== 'undefined') Object.assign(globalThis, { vbTrocarTela, vbPodeVoar, vbOperacaoDoClique, vbCrescerCartao, vbInterceptarClique, vbEmbrulharFetch, vbChaveDoPedido, vbPreBuscar, vbPreBuscarItem, vbPreBuscarMaisUsados, vbIntervalo, vbAcordarIntervalos, VB_DADOS_DE, vbEsperarNaTroca, vbEsperarPronto, vbCalarEntradas, vbVigiarEntradas, vbTrocarConteudo, vbLerNaTroca, vbEsperaveis: () => VB_NA_TROCA.size });
+if (typeof globalThis !== 'undefined') Object.assign(globalThis, { vbTrocarTela, vbPodeVoar, vbOperacaoDoClique, vbCrescerCartao, vbInterceptarClique, vbEmbrulharFetch, vbChaveDoPedido, vbPreBuscar, vbPreBuscarItem, vbPreBuscarMaisUsados, vbPreBuscarTudo, vbModulosQuePode, vbRedeFolgada, vbAreasAfetadas, vbIntervalo, vbAcordarIntervalos, VB_DADOS_DE, vbEsperarNaTroca, vbEsperarPronto, vbCalarEntradas, vbVigiarEntradas, vbTrocarConteudo, vbLerNaTroca, vbEsperaveis: () => VB_NA_TROCA.size });

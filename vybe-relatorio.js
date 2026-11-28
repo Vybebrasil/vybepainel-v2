@@ -654,7 +654,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
   }
   function criarBotao() {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'vrel-botao'; b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false');
+    b.type = 'button'; b.className = 'vrel-botao'; b.setAttribute('data-vb-fixo', ''); b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false');
     b.innerHTML = `${ICONE}<span>Gerar relatório</span>`;
     b.addEventListener('click', (e) => { e.stopPropagation(); if (pop) fecharEscolha(); else abrirEscolha(); });
     return b;

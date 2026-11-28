@@ -16,12 +16,16 @@
     if (st.lendo) return st.lendo;
     if (!forcar && Date.now() - st.lidoEm < VALE_MS) return Promise.resolve(st);
     st.lidoEm = Date.now();
-    st.lendo = fetch('/api/painel?area=aprovacoes', { credentials: 'same-origin', cache: 'no-store' })
+    // vbGuardar: abre com o último guardado neste computador e confere por trás (vybe-cache-local.js).
+    st.lendo = fetch('/api/painel?area=aprovacoes', { credentials: 'same-origin', cache: 'no-store', vbGuardar: true })
       .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok || d.ok !== true) throw new Error(d.error || 'Não consegui ler as aprovações.'); st.dados = d; st.erro = ''; })
       .catch((e) => { st.erro = e.message || 'Não consegui ler as aprovações.'; })
       .finally(() => { st.lendo = null; try { document.dispatchEvent(new CustomEvent('vybe:aprovacoes')); } catch {} });
     return st.lendo;
   }
+
+  // Dado novo do servidor (diferente do guardado): relê quieto; a lista repinta pelo evento de sempre.
+  globalThis.vbCacheLocal?.aoMudar?.('aprovacoes', () => { atualizar(true); });
 
   const parado = (h) => (h == null ? '' : h < 1 ? 'agora' : h < 48 ? `há ${h} h` : `há ${Math.round(h / 24)} d`);
   const atrasado = (i) => i.horas != null && i.horas >= (LIMITE[i.etapa] ?? 24);

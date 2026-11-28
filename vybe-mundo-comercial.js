@@ -101,7 +101,7 @@
   // ---------- Rede ----------
   async function pedir(area, corpo, query = '') {
     const r = await fetch(`/api/painel?area=${area}${query}`, { credentials: 'same-origin', cache: 'no-store',
-      ...(corpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) } : {}) });
+      ...(corpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) } : { vbGuardar: true }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.ok) throw Object.assign(new Error(d.error || 'Não foi possível acessar o Comercial.'), { status: r.status });
     return d;
@@ -161,8 +161,9 @@
     else x.previsao = { meses: [], alertas: [] };
     return x;
   }
-  async function carregar(aba = st.aba) {
-    st.carregando[aba] = true; st.erro[aba] = ''; pintar();
+  // quieto: dado novo chegando por trás do guardado (vybe-cache-local.js): sem "Carregando…", só o que mudou repinta.
+  async function carregar(aba = st.aba, { quieto = false } = {}) {
+    if (!quieto) { st.carregando[aba] = true; st.erro[aba] = ''; pintar(); }
     try {
       const d = ABAS_FINANCEIRO.has(aba) ? await pedir('financeiro', null, '') : await pedir('comercial', null, queryDaAba(aba));
       st.dados[aba] = completar(d); if (d.pode) podeDinheiro = Boolean(d.pode.ver_dinheiro);
@@ -175,6 +176,7 @@
       if (e.status === 403 && ABAS.find((a) => a[0] === aba)?.[2]) podeDinheiro = false;
     } finally { st.carregando[aba] = false; pintar(); }
   }
+  globalThis.vbCacheLocal?.aoMudar?.((k) => /[?&]area=(comercial|financeiro)(&|$)/.test(k) && !/[?&]parte=/.test(k), () => { if (st.aberto && st.dados[st.aba]) carregar(st.aba, { quieto: true }); });
   // Carrega outra aba sem mudar a tela (Pacotes usa o funil para a coluna Vendidos).
   const carregarQuieto = (aba) => carregar(aba);
   async function executar(fn, sucesso = '') {
