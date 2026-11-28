@@ -3710,12 +3710,17 @@ function escritorioJogoDoMovel(classe) {
 // escritório. Relê a cada 20 s, logo que a cena muda e quando chega aviso
 // de jogo. Fica no núcleo porque roda com a cena; os jogos em si carregam
 // sob demanda (vybe-sob-demanda.js).
+const ESCRITORIO_RESUMO_FORA_MS = 120000;
 const MESAS_NOMES = { xadrez: "Xadrez", domino: "Dominó", poker: "Pôquer", sinuca: "Sinuca", dama: "Dama", velha: "Velha", truco: "Truco" };
 function escritorioResumoJogos(agora) {
   if (typeof escritorio === "undefined" || !escritorio.mapa?.marcador || !escritorio.base || escritorio.base.demo || document.hidden) return;
   const r = (escritorio.resumoJogos ||= { cena: null, em: 0, placas: new Set(), avisados: new Set() });
   const cena = escritorio.quarto || "praca";
-  if (!agora && cena === r.cena && Date.now() - r.em < 20000) return;
+  // Mapa fora de vista (outro módulo aberto, o mundo voxel por cima, jogo aberto): as placas não aparecem para ninguém e
+  // o convite chega pelo sinal da mesa (xdz, dmn, pkr…). Relê a cada 2 min, só de reserva (frente portras, 28/11/2026:
+  // no Hoje, o painel pedia jogos-resumo a cada 20 s).
+  const fora = !agora && typeof mapaForaDeVista === "function" && Boolean(escritorio.mapaEl) && mapaForaDeVista(escritorio.mapaEl);
+  if (!agora && cena === r.cena && Date.now() - r.em < (fora ? ESCRITORIO_RESUMO_FORA_MS : 20000)) return;
   r.cena = cena; r.em = Date.now();
   escritorioApi("jogos-resumo", null, { camada: cena }).then((d) => {
     if ((escritorio.quarto || "praca") !== cena || !escritorio.mapa) return;

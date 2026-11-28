@@ -722,7 +722,7 @@ export function abrirAndar(canvas, { zonas = [], titulo = '', agentes = [], cor 
     aoClicarMesaLivre: (f) => { aoMesaLivre = f; },
     focarSala(id) { const sl = salas.find((x) => x.id === id); if (sl) { quer.alvo.set(sl.ox + LADO_SALA / 2, .5, sl.oz + LADO_SALA / 2); quer.dist = LADO_SALA * 2.6; } },
     verAndar() { quer.alvo.set(W / 2, .5, D / 2); quer.dist = Math.max(W, D) * 1.75; },
-    destruir() { vivo = false; window.removeEventListener('keydown', tecla, true); ro.disconnect(); for (const b of pessoas.values()) b.el.remove(); for (const e of etiquetas) e.el.remove(); for (const m of mesas) m.el.remove(); renderer.dispose(); },
+    destruir() { vivo = false; window.removeEventListener('keydown', tecla, true); ro.disconnect(); for (const b of pessoas.values()) b.el.remove(); for (const e of etiquetas) e.el.remove(); for (const m of mesas) m.el.remove(); renderer.dispose(); renderer.forceContextLoss?.(); }, // solta o contexto WebGL (quarto.mjs)
     // Modo decorar (vybe-mundo-decorar.js). iniciarEdicao({ sala, itens, aoMudar(itens, info), aoSelecionar(i, item),
     // aoSegurar(classe), aoAviso(texto), aoSair(), tipoDeParede(classe) → 'parede' | 'imagem' | '',
     // lugarParede(x, y, fx, fy) → { lx, ly, dir } | null }) → true se a sala existe neste andar e tem tamanho.

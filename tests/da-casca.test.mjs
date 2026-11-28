@@ -76,7 +76,7 @@ function montarVigia() {
   const trecho = core.slice(ini, fimLf);
   const estado = { voltas: 0, controles: 5, classe: 'mundo', filhos: [{ hidden: false }] };
   const caixa = { get children() { return estado.filhos; }, className: 'pilula', getAttribute: () => 'right: 10px;' };
-  const document = { getElementById: () => caixa, get body() { return { className: estado.classe }; }, querySelectorAll: () => ({ length: estado.controles }) };
+  const document = { getElementById: () => caixa, get body() { return { className: estado.classe }; }, getElementsByTagName: () => ({ get length() { return estado.controles; } }) };
   const window = { innerWidth: 1440, innerHeight: 900 };
   const fabrica = new Function('document', 'window', 'ajustarAvisosCurtos', 'AVISO_CURTO_CONTROLES', 'agora',
     `const Date = { now: () => agora.t };\n${trecho}\nreturn { vigiar: vigiarAvisosCurtos, gesto: (t) => { AVISO_CURTO_GESTO = t; } };`);
@@ -92,9 +92,13 @@ test('vigia do aviso curto: só refaz a conta quando a tela muda ou houve gesto 
   estado.classe = 'mundo mundo-modulo'; v.vigiar(); assert.equal(estado.voltas, 2, 'troca de tela mede');
   v.vigiar(); assert.equal(estado.voltas, 2);
   estado.controles = 9; v.vigiar(); assert.equal(estado.voltas, 3, 'controles novos na página medem');
-  v.gesto(agora.t - 500); v.vigiar(); assert.equal(estado.voltas, 4, 'gesto recente mede');
-  agora.t += 5000; v.vigiar(); assert.equal(estado.voltas, 4, 'gesto antigo não mede mais');
-  estado.filhos = []; v.vigiar(); assert.equal(estado.voltas, 5, 'sem aviso, a conta roda (e desliga o vigia)');
+  v.gesto(agora.t - 100); v.vigiar(); assert.equal(estado.voltas, 3, 'gesto ainda acontecendo (rolando): espera assentar');
+  agora.t += 400; v.vigiar(); assert.equal(estado.voltas, 4, 'gesto assentou: mede uma vez');
+  agora.t += 500; v.vigiar(); agora.t += 500; v.vigiar(); agora.t += 500; v.vigiar();
+  assert.equal(estado.voltas, 4, 'o mesmo gesto não mede de novo (antes eram 4 contas em 2 s)');
+  v.gesto(agora.t); agora.t += 500; v.vigiar(); assert.equal(estado.voltas, 5, 'gesto novo, assentado: mede de novo');
+  agora.t += 5000; v.vigiar(); assert.equal(estado.voltas, 5, 'gesto antigo não mede mais');
+  estado.filhos = []; v.vigiar(); assert.equal(estado.voltas, 6, 'sem aviso, a conta roda (e desliga o vigia)');
 });
 
 test('vigia do aviso curto: o relógio chama o vigia; aviso novo e aviso que sai continuam medindo na hora', () => {

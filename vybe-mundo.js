@@ -36,7 +36,8 @@
   function trocarTema(t) { window.VybeTema?.trocar?.(t); }
   const pedeLegado = (() => { try { return new URLSearchParams(location.search).get('legado') === '1'; } catch { return false; } })();
   let ligado = !pedeLegado;
-  const semWebGL = (() => { try { const c = document.createElement('canvas'); return !(c.getContext('webgl2') || c.getContext('webgl')); } catch { return true; } })();
+  // O contexto de teste é solto na hora (frente portras): sem isso ele ocupava uma das 16 vagas de WebGL do Chrome até o GC.
+  const semWebGL = (() => { try { const c = document.createElement('canvas'); const gl = c.getContext('webgl2') || c.getContext('webgl'); gl?.getExtension?.('WEBGL_lose_context')?.loseContext(); return !gl; } catch { return true; } })();
   // Sem WebGL (no app do Mac isso acontece às vezes: o Safari nega o contexto 3D), o Vybe OS continua no padrão novo,
   // com menu, topo, dock e todas as telas; só o 3D do Centro e da Minha sala mostra o aviso de que não carregou
   // (Paulo, 14/11/2026: os módulos abriam sem o menu e com a cara do sistema antigo).
