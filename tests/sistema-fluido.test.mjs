@@ -130,15 +130,18 @@ test('a pré-busca não duplica chamada: pedido igual no ar vira um, e o guardad
   assert.equal(pedidos.length, 2, 'o guardado vale uma vez; depois pede de novo');
   assert.equal(c.vbPreBuscar('/api/painel?area=clientes', buscar), false, 'o que a página já pediu não é pré-buscado (o módulo já tem)');
   assert.equal(pedidos.length, 2);
-  // A troca só espera a carona numa pré-busca ainda no ar; pedido novo da tela não segura a troca.
+  // A troca espera os pedidos da página (uma troca = uma pintura, 28/11/2026): o pedido novo da tela e a carona numa
+  // pré-busca ainda no ar contam; a pré-busca sozinha (ninguém pediu a tela dela) não segura troca nenhuma.
   let soltaPre; const devagar = (url) => { pedidos.push(String(url)); return new Promise((ok) => { soltaPre = () => ok(resposta()); }); };
   const b3 = c.vbEmbrulharFetch(devagar);
   const novo = b3('/api/painel?area=planejamentos');
-  assert.equal(c.vbEsperaveis(), 0, 'pedido sem pré-busca: nada a esperar');
-  soltaPre(); await novo;
+  assert.equal(c.vbEsperaveis(), 1, 'pedido da página: a troca espera a resposta');
+  soltaPre(); await novo; await new Promise((ok) => setImmediate(ok));
+  assert.equal(c.vbEsperaveis(), 0, 'respondeu: nada mais a esperar');
   assert.equal(c.vbPreBuscar('/api/painel?area=comercial', b3), true);
+  assert.equal(c.vbEsperaveis(), 0, 'a pré-busca sozinha não segura troca');
   const carona = b3('/api/painel?area=comercial');
-  assert.equal(c.vbEsperaveis(), 1, 'pegou carona na pré-busca no ar: a troca pode esperar um pouco');
+  assert.equal(c.vbEsperaveis(), 1, 'pegou carona na pré-busca no ar: a troca espera por ela');
   soltaPre(); await carona; await new Promise((ok) => setImmediate(ok));
   assert.equal(c.vbEsperaveis(), 0);
   // Dois pedidos iguais ao mesmo tempo viram um.

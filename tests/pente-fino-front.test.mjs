@@ -41,17 +41,34 @@ const clique = (alvo, xy = [10, 20]) => {
 const item = (id) => { const el = { dataset: { submodulo: id }, recebidos: 0, matches: () => false }; el.closest = (s) => (s.includes('[data-submodulo]') ? el : null); el.dispatchEvent = () => { el.recebidos++; }; return el; };
 const solto = () => new Promise((ok) => setImmediate(ok));
 
-test('menu: o segundo clique no meio da troca pula a troca de antes e a tela fica na última escolha', async () => {
+test('menu: o segundo clique no meio da troca vale na mesma troca e a tela fica na última escolha', async () => {
   const { c, vts } = ambiente();
   const a = item('carteira'), b = item('onboarding');
   const ea = clique(a); c.vbInterceptarClique(ea);
   assert.ok(ea.defaultPrevented, 'o primeiro clique entra na transição');
   assert.equal(vts.length, 1);
   const eb = clique(b); c.vbInterceptarClique(eb);
-  assert.ok(!eb.defaultPrevented && !eb.parou, 'o segundo clique segue direto para quem trata dele');
-  assert.equal(vts[0].pulos, 1, 'a troca de antes foi pulada');
-  await solto(); await solto();
-  assert.equal(a.recebidos, 0, 'a troca pulada não repassa mais o primeiro clique depois do segundo');
+  assert.ok(eb.defaultPrevented && eb.parou, 'o segundo clique entra na troca que já está aberta');
+  assert.equal(vts.length, 1, 'uma transição só (a tela do meio não é desenhada)');
+  assert.equal(vts[0].pulos, 0, 'a troca não é pulada: ela passa a levar ao segundo item');
+  vts[0].seguir(); await solto(); await solto(); await solto();
+  assert.equal(b.recebidos, 1, 'o segundo item recebeu o clique uma vez');
+  assert.equal(a.recebidos, 0, 'o primeiro clique não chega a ninguém (só o último aparece)');
+});
+
+test('menu: clique novo com a animação já correndo pula a de antes e abre a sua', async () => {
+  const { c, document, vts } = ambiente();
+  // A animação só termina quando o teste manda (ou quando é pulada).
+  const orig = document.startViewTransition;
+  document.startViewTransition = (f) => { const t = orig(f); let acabar; t.finished = new Promise((r) => { acabar = r; }); const pular = t.skipTransition; t.skipTransition = () => { pular(); acabar(); }; return t; };
+  const a = item('carteira'), b = item('onboarding');
+  c.vbInterceptarClique(clique(a)); vts[0].seguir(); await solto(); await solto(); await solto();
+  assert.equal(a.recebidos, 1);
+  const eb = clique(b); c.vbInterceptarClique(eb);
+  assert.equal(vts[0].pulos, 1, 'a de antes foi pulada');
+  assert.equal(vts.length, 2, 'o clique novo abriu a sua transição');
+  vts[1].seguir(); await solto(); await solto(); await solto();
+  assert.equal(b.recebidos, 1);
 });
 
 test('clique que cai na foto da transição (no <html>) chega, quando a foto sai, ao que está debaixo do ponteiro', async () => {

@@ -447,11 +447,29 @@
     // 2 · no fim do deslize (CONTEUDO_APARECE_MS, contado do primeiro quadro), o conteúdo aparece e a barra do Painel é
     // medida de novo, agora com a tela montada; 3 · as outras semanas, uma por folga.
     const reduzido = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const aVista = () => {
+      const ativa = 'renderWeek:' + (document.querySelector('.week-panel.active')?.id?.match(/(\d+)$/)?.[1] || '');
+      for (const chave of [...desenhosNaFila.keys()]) if (!chave.startsWith('renderWeek:') || chave === ativa) desenharDaFila(chave);
+    };
+    // Dentro de uma troca com transição (vybe-core.js, vbTrocarTela; Paulo, 28/11/2026: "piscam um atrás do outro"), a tela
+    // de antes fica parada até a nova estar pronta e a transição é a entrada: a parte à vista se desenha já, sem esqueleto
+    // nem deslize, e a foto da tela nova sai inteira. As outras semanas continuam nas folgas, como antes.
+    if (document.documentElement?.dataset?.vbVoo) {
+      aVista();
+      painel?.classList.remove('vv-abrindo');
+      chamar('pedirAcomodarBarraDoPainel');
+      const resto = () => {
+        if (vez !== aberturaAtual) return;
+        const chave = desenhosNaFila.keys().next().value; if (!chave) return;
+        nasFolgas = [...desenhosNaFila.keys()].some((k) => !SO_NO_FIM_DAS_FOLGAS.has(k.split(':')[0]));
+        try { desenharDaFila(chave); } finally { nasFolgas = false; }
+        quandoFolgar(resto);
+      };
+      quandoFolgar(resto);
+      return;
+    }
     requestAnimationFrame(() => {
-      setTimeout(() => {
-        const ativa = 'renderWeek:' + (document.querySelector('.week-panel.active')?.id?.match(/(\d+)$/)?.[1] || '');
-        for (const chave of [...desenhosNaFila.keys()]) if (!chave.startsWith('renderWeek:') || chave === ativa) desenharDaFila(chave);
-      }, 0);
+      setTimeout(aVista, 0);
       setTimeout(() => {
         if (vez !== aberturaAtual) return;
         // O conteúdo chega já no lugar (a moldura terminou de deslizar): o esmaecer das abas do dia, que começaria agora,

@@ -105,7 +105,7 @@ test('Impressões V2: funil das 7 etapas, linhas, colunas e tabela, com a ficha 
 test('Projetos V2: abre na linha do tempo, com os cartões como aba e a página do projeto de sempre', () => {
   const pes = ler('vybe-mundo-pessoas.js'), css = ler('padrao-v2/zm-c-projetos.css');
   assert.ok(pes.includes("const v2pj = () => estado.aba === 'projetos' && typeof window.matchMedia === 'function' && !window.matchMedia('(max-width: 700px)').matches;"));
-  assert.ok(pes.includes("janela.innerHTML = pj2 ? painelPj2() : htmlPainel();"));
+  assert.ok(pes.includes("(janela, pj2 ? painelPj2() : htmlPainel());")); // só o que mudou (vbTrocarConteudo)
   const tela = pes.slice(pes.indexOf('const v2pj = '), pes.indexOf('  // Escolher um projeto: o cartão fica marcado'));
   // Abre na linha do tempo; Cartões é a outra aba.
   assert.ok(tela.includes("vista = estado.v2.vista || 'tempo'"));

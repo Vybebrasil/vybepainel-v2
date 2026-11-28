@@ -38,8 +38,11 @@ test('tela antiga em pedaços: o clique só troca a tela; o desenho pesado vem d
   assert.match(mundo, /agenda: \(\) => abrirEmPedacos\(\(\) => abrirAgenda\(\)\), clientes: \(\) => abrirEmPedacos\(\(\) => chamar\('chooseClientMode'\)\)/);
   // o pedido repetido substitui o antigo; chamado fora da abertura, desenha na hora e tira o da fila
   assert.match(mundo, /if \(adiandoDesenho \? !SO_NO_FIM_DAS_FOLGAS\.has\(nome\) : nasFolgas && SO_NO_FIM_DAS_FOLGAS\.has\(nome\)\) \{ desenhosNaFila\.delete\(chave\); desenhosNaFila\.set\(chave, \{ f, a, este: this \}\); return undefined; \}\s*desenhosNaFila\.delete\(chave\);\s*return f\.apply\(this, a\);/);
-  // a semana à vista primeiro, depois do primeiro quadro; as outras nas folgas
-  assert.match(mundo, /requestAnimationFrame\(\(\) => \{\s*setTimeout\(\(\) => \{\s*const ativa = 'renderWeek:'/);
+  // a semana à vista primeiro, depois do primeiro quadro; as outras nas folgas. Dentro de uma troca com transição
+  // (data-vb-voo), a semana à vista se desenha já, sem esqueleto, e a foto da tela nova sai inteira (28/11/2026).
+  assert.match(mundo, /const aVista = \(\) => \{\s*const ativa = 'renderWeek:'/);
+  assert.match(mundo, /if \(document\.documentElement\?\.dataset\?\.vbVoo\) \{\s*aVista\(\);\s*painel\?\.classList\.remove\('vv-abrindo'\);/);
+  assert.match(mundo, /requestAnimationFrame\(\(\) => \{\s*setTimeout\(aVista, 0\);/);
   assert.match(mundo, /const CONTEUDO_APARECE_MS = 100;/);
   const c = bloco('/* ==== Quinta rodada · tela antiga em pedaços');
   assert.match(c, /body\.mundo\.mundo-modulo > \.container\.vv-abrindo > :not\(\.workspace-heading\):not\(#production-command-dashboard\)\{display:none\}/);
