@@ -71,7 +71,8 @@ async function ensureClientMasterSources(force=false) {
   CLIENT_MASTER_LOADING=true;
   CLIENT_MASTER_ERROR='';
   try {
-    const resposta=await fetch('/api/painel?area=clientes',{credentials:'same-origin',cache:'no-store'});
+    // vbGuardar: abre com o último cadastro guardado neste computador e confere por trás (vybe-cache-local.js).
+    const resposta=await fetch('/api/painel?area=clientes',{credentials:'same-origin',cache:'no-store',vbGuardar:true});
     const corpo=await resposta.json();
     if(!resposta.ok) throw new Error(corpo?.error || `Cadastro mestre indisponível (${resposta.status})`);
     CADASTRO_CLIENTES=corpo.clientes || [];
@@ -106,6 +107,8 @@ async function ensureClientMasterSources(force=false) {
     if(current) renderClientMasterDetail(current);
   }
 }
+// Cadastro novo no servidor (diferente do guardado): relê e repinta como depois de qualquer leitura.
+globalThis.vbCacheLocal?.aoMudar?.('clientes', () => { if (CLIENT_MASTER_LOADED) ensureClientMasterSources(true); });
 function clientMasterLinkedData(clientName) {
   const head=clientMasterFind(CLIENT_MASTER_HEADS,clientName,row=>row.name);
   const access=clientMasterFind(CLIENT_MASTER_ACESSOS,clientName,row=>row.name);

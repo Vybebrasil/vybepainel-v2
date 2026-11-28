@@ -1,0 +1,45 @@
+/* CACHE LOCAL E ABERTURA FRIA (Paulo, 28/11/2026: "abrir na hora com o último dado e atualizar por trás"; vybe-cache-local.js).
+
+   A marca "atualizando": o módulo está mostrando o último dado guardado neste computador, mais velho que a marca da área,
+   e o fresco ainda não chegou. Pílula pequena no vão acima da janela, no meio, sem cobrir o título nem os botões; some
+   quando o fresco chega. "falhou": o fresco não veio (sem rede) e a tela continua com o último guardado. */
+#vb-atualizando{position:fixed;top:2px;left:50%;z-index:700;display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 10px;border-radius:999px;background:var(--d3-vidro-forte,rgba(255,255,255,.78));box-shadow:0 0 0 1px var(--d3-divisa,rgba(31,29,26,.07)),0 4px 12px -6px rgba(31,29,26,.25);color:var(--d3-texto2,#4A463F);font:600 11px/1 var(--vv-texto,Inter),system-ui,sans-serif;white-space:nowrap;pointer-events:none;transform:translateX(-50%);animation:vb-atualizando-entra var(--d3-mov-medio,.28s) var(--d3-curva,ease-out) both}
+#vb-atualizando[hidden]{display:none}
+#vb-atualizando > i{width:6px;height:6px;border-radius:50%;background:var(--d3-acao,#C2490C);animation:vb-atualizando-pulso 1.1s ease-in-out infinite alternate}
+#vb-atualizando[data-estado="falhou"] > i{background:var(--d3-ambar,#8F5600);animation:none}
+@keyframes vb-atualizando-entra{from{transform:translate(-50%,-6px)}to{transform:translateX(-50%)}}
+@keyframes vb-atualizando-pulso{from{opacity:.35}to{opacity:1}}
+
+/* Abertura fria: só na entrada sem nada guardado (a classe vb-frio é posta no <head>, antes da primeira pintura). A marca
+   do VYBES acorda em menos de 1 s (sobe e assenta) sobre o mesmo fundo escuro da entrada e fica parada até o Hoje estar
+   pronto; aí some num esmaecer só, com o Hoje inteiro por baixo (sem tela branca nem esqueleto piscando). Fica no
+   ::before/::after do <html> porque, durante a conferência da sessão, o body esconde tudo o que não é o login. Com cache,
+   a classe não entra e a tela abre direto. Menos movimento: a marca aparece parada e sai sem esmaecer. */
+html.vb-frio::before{content:"";position:fixed;inset:0;z-index:2147483000;background:radial-gradient(at 0 0,rgba(142,64,27,.27),transparent 52%),radial-gradient(at 100% 60%,rgba(113,99,183,.13),transparent 55%),#101116;pointer-events:none;transition:opacity var(--d3-mov-medio,.28s) var(--d3-curva,ease-out)}
+html.vb-frio::after{content:"V";position:fixed;left:50%;top:50%;z-index:2147483001;display:grid;place-items:center;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:16px;background:var(--d3-acao,#C2490C);box-shadow:0 18px 40px -18px rgba(194,73,12,.8);color:#FFFFFF;font:700 26px/1 var(--vv-titulo,"Inter Tight"),Inter,system-ui,sans-serif;pointer-events:none;animation:vb-frio-acorda .9s var(--d3-curva,ease-out) both;transition:opacity var(--d3-mov-rapido,.16s) var(--d3-curva,ease-out)}
+html.vb-frio.vb-frio-sai::before,html.vb-frio.vb-frio-sai::after{opacity:0}
+@keyframes vb-frio-acorda{0%{opacity:0;transform:scale(.82)}55%{opacity:1;transform:scale(1.05)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  html.vb-frio::after{animation:none}
+  html.vb-frio::before,html.vb-frio::after{transition:none}
+  #vb-atualizando,#vb-atualizando > i{animation:none}
+}
+
+/* Primeira abertura do Centro sem piscar (vybe-mundo.js, abrirCentro): enquanto o 3D monta, a tela fica parada no fundo
+   do painel com o aviso "Montando o Centro…" (menu e dock no lugar) e nada do Centro aparece pela metade; pronto, a
+   cena e o painel entram num esmaecer só (mundo-montou dura o tempo do esmaecer). */
+/* O fundo e a janela de vidro são os do painel pronto (a mesma janela de zm-f-centro.css, desenhada já antes de o painel
+   ligar), então não mudam quando a cena entra; o cartão escuro do mapa e o aviso ficam parados no meio até lá. */
+body.mundo.mundo-centro.mundo-montando #mundo{background:var(--d3-ambiente)}
+body.mundo.mundo-centro.mundo-montando:not(.d3c-painel) #mundo::before{content:"";position:absolute;z-index:-2;left:var(--vv-livre-esq,96px);top:var(--vv-m,14px);right:var(--vv-m,14px);bottom:calc(var(--vv-dock-alto,74px) + 12px);border-radius:20px;background:var(--d3-fume);box-shadow:inset 0 0 0 1px var(--d3-fume-borda),0 30px 60px -40px rgba(0,0,0,.6);pointer-events:none}
+@media (max-width:900px){body.mundo.mundo-centro.mundo-montando:not(.d3c-painel) #mundo::before{left:var(--vv-m,8px);top:calc(var(--vv-m,8px) + 56px);right:var(--vv-m,8px);bottom:var(--vv-pe-janela,76px)}}
+body.mundo.mundo-centro.d3c-painel.mundo-montando #mundo::after{opacity:0}
+body.mundo.mundo-centro.d3c-painel.mundo-montando #mundo > .mundo-carregando{left:50%;top:50%}
+body.mundo-montando #mundo > :not(.mundo-carregando),body.mundo-montando #mundo-hud > :not(.vv-trilho){opacity:0;pointer-events:none}
+body.mundo-montando #mundo > .mundo-carregando[hidden]{display:block}
+body.mundo-montou #mundo > *,body.mundo-montou #mundo::after,body.mundo-montou #mundo-hud > :not(.vv-trilho){transition:opacity var(--d3-mov-medio,.28s) var(--d3-curva,ease-out)}
+@media (prefers-reduced-motion:reduce){body.mundo-montou #mundo > *,body.mundo-montou #mundo::after,body.mundo-montou #mundo-hud > :not(.vv-trilho){transition:none}}
+
+/* O popover de Clientes (menu do setor, dentro do #mundo-hud, z 603) ficava atrás da visão geral da Produção
+   (.vv-setor-visao, z 640): com a visão aberta, o HUD sobe como já sobe com um módulo ou a Gestão na frente. */
+body.mundo-setor-visao #mundo-hud{z-index:700}

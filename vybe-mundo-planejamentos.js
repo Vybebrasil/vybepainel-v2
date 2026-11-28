@@ -295,7 +295,7 @@
       <div class="d3m-cons plj2-nota-bloco"><div class="d3m-cons-cab"><b>Onde o cliente aprova</b></div><p class="plj2-nota">O cliente vê e responde a grade do mês no VybeHub. Aqui fica só o trabalho da equipe.</p></div></aside>`;
     // A busca guarda o foco e o cursor quando a tela inteira é repintada.
     const foco = document.activeElement?.id === 'plj-busca';
-    janela.innerHTML = `${topo}<div class="d3m-c-corpo plj2">${folha}${lado}</div>`;
+    (globalThis.vbTrocarConteudo || ((e, h) => { e.innerHTML = h; }))(janela, `${topo}<div class="d3m-c-corpo plj2">${folha}${lado}</div>`); // só o que mudou
     if (foco) { const b = janela.querySelector('#plj-busca'); b?.focus(); try { b?.setSelectionRange(b.value.length, b.value.length); } catch { /* campo sem seleção */ } }
   }
 
@@ -308,10 +308,11 @@
     return postos.filter((p) => { const c = porId.get(String(p.cliente_id)); return !c || clienteAtivo(c); });
   }
 
-  async function carregar() {
-    estado.carregando = true; estado.erro = ''; pintar();
+  // quieto: dado novo chegando por trás do guardado (vybe-cache-local.js): sem "Carregando…", só o que mudou repinta.
+  async function carregar({ quieto = false } = {}) {
+    if (!quieto) { estado.carregando = true; estado.erro = ''; pintar(); }
     try {
-      const r = await fetch('/api/painel?area=planejamentos&acao=operacao', { credentials: 'same-origin', cache: 'no-store' });
+      const r = await fetch('/api/painel?area=planejamentos&acao=operacao', { credentials: 'same-origin', cache: 'no-store', vbGuardar: true });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d?.error || 'o painel não respondeu');
       estado.postos = soAtivos(Array.isArray(d.postos) ? d.postos : []);
@@ -319,6 +320,7 @@
     estado.carregando = false; pintar();
   }
 
+  globalThis.vbCacheLocal?.aoMudar?.('planejamentos:operacao', () => { if (janela && !janela.hidden) carregar({ quieto: true }); });
   function abrir(filtro) {
     if (!janela) criarJanela();
     if (filtro) estado.filtro = filtro;

@@ -535,10 +535,11 @@
   // Repinta o que muda com o Meta chegando: subtítulo, números, a visão aberta (rotina, lista ou o Resumo da ficha) e o lado.
   function pintarCorpo() {
     if (!janela) return;
-    const sub = janela.querySelector('.d3m-c-sub'); if (sub) sub.textContent = subtitulo();
-    const nums = janela.querySelector('.mdn-nums'); if (nums && !estado.carregando && !estado.erro) nums.outerHTML = numerosHtml();
+    // Só troca o que mudou: com o cache local, o mesmo número chega de novo e não deve redesenhar nada.
+    const sub = janela.querySelector('.d3m-c-sub'), subTxt = subtitulo(); if (sub && sub.textContent !== subTxt) sub.textContent = subTxt;
+    const nums = janela.querySelector('.mdn-nums'); if (nums && !estado.carregando && !estado.erro) { const h = numerosHtml(); if (nums.vbHtml !== h) { nums.outerHTML = h; const novo = janela.querySelector('.mdn-nums'); if (novo) novo.vbHtml = h; } }
     const n = contagem(), p = progresso();
-    janela.querySelectorAll('[data-md-visao]').forEach((b) => { const x = b.querySelector('b'); if (x) x.textContent = b.dataset.mdVisao === 'hoje' ? `${p.feitos}/${p.total}` : n.todos; });
+    janela.querySelectorAll('[data-md-visao]').forEach((b) => { const x = b.querySelector('b'), v = String(b.dataset.mdVisao === 'hoje' ? `${p.feitos}/${p.total}` : n.todos); if (x && x.textContent !== v) x.textContent = v; });
     if (estado.ficha) {
       if (estado.aba === 'resumo') { const corpo = janela.querySelector('.mdn-ficha-corpo'), c = clienteDe(estado.ficha); if (corpo && c) corpo.innerHTML = abaResumo(c); buscarDaAba(); }
       // Não repinta o lado com alguém digitando no campo de conectar.
@@ -568,12 +569,15 @@
     const pronto = estado.carregando || estado.erro ? '' : ' mdn-pronto';
     janela.classList.toggle('mdn-com-ficha', Boolean(c));
     janela.dataset.visao = c ? 'ficha' : estado.visao;
-    janela.innerHTML = `<div class="d3m-c-topo"><div class="d3m-c-tit">${titulo}<span class="d3m-c-sub">${esc(subtitulo())}</span></div>${visoes}${seg}
+    const numsHtml = estado.carregando || estado.erro ? '' : numerosHtml();
+    // Só o que mudou (vybe-core.js, vbTrocarConteudo): o dado novo que chega por trás do guardado não redesenha a janela.
+    (globalThis.vbTrocarConteudo || ((e, h) => { e.innerHTML = h; }))(janela, `<div class="d3m-c-topo"><div class="d3m-c-tit">${titulo}<span class="d3m-c-sub">${esc(subtitulo())}</span></div>${visoes}${seg}
         <label class="d3m-c-busca" title="Buscar cliente">${IC.lupa}<input id="md-busca" type="search" aria-label="Buscar cliente" autocomplete="off" placeholder="Buscar cliente" data-md-busca value="${esc(estado.busca)}"></label>
         <button type="button" class="d3m-c-ico" data-md-fechar aria-label="Fechar" title="Fechar">${IC.x}</button></div>
-      ${estado.carregando || estado.erro ? '' : numerosHtml()}
+      ${numsHtml}
       <div class="d3m-c-corpo md-corpo"><section class="d3m-c-folha md-folha${pronto}${!c && estado.visao === 'hoje' ? ' mdq-folha-hoje' : ''}" aria-label="${c ? `Mídia de ${esc(c.nome)}` : estado.visao === 'hoje' ? 'Rotina de hoje' : 'Mídia por cliente'}">${c ? fichaHtml(c) : estado.visao === 'hoje' ? folhaRotinaHtml() : folhaListaHtml()}</section>
-        <aside id="md-lado" class="d3m-lado" aria-label="Consulta">${ladoHtml()}</aside></div>`;
+        <aside id="md-lado" class="d3m-lado" aria-label="Consulta">${ladoHtml()}</aside></div>`);
+    { const nn = janela.querySelector('.mdn-nums'); if (nn) nn.vbHtml = numsHtml; }
     if (foco && !c) { const b = janela.querySelector('#md-busca'); b?.focus(); try { b?.setSelectionRange(b.value.length, b.value.length); } catch { /* sem seleção */ } }
   }
 
@@ -600,17 +604,22 @@
     if (!r.ok) throw new Error(d?.error || 'o painel não respondeu');
     return d;
   }
+  function aplicarCarteira(d) {
+    estado.clientes = Array.isArray(d.clientes) ? d.clientes.map((c) => ({ ...c, site: c.site || '', google_ads: c.google_ads || '' })) : [];
+    estado.canais = Array.isArray(d.canais) ? d.canais : [];
+    estado.hubAtivo = d.hub_ativo !== false;
+    if (typeof d.hub_url === 'string' && /^https:\/\//.test(d.hub_url)) estado.hubUrl = d.hub_url.replace(/\/$/, '');
+    if (estado.ficha && !clienteDe(estado.ficha)) estado.ficha = '';
+  }
   async function carregar() {
     const minha = ++geracao;
     estado.carregando = true; estado.erro = ''; pintar();
     try {
-      const d = await lerJson('/api/painel?area=midia&acao=carteira');
+      // vbGuardar: a carteira e os números de cada cliente abrem com o último guardado (vybe-cache-local.js). Com eles no
+      // disco, os clientes chegam juntos e a lista se pinta uma vez (antes vinha em lotes, conforme o Hub respondia).
+      const d = await lerJson('/api/painel?area=midia&acao=carteira', { vbGuardar: true });
       if (minha !== geracao) return;
-      estado.clientes = Array.isArray(d.clientes) ? d.clientes.map((c) => ({ ...c, site: c.site || '', google_ads: c.google_ads || '' })) : [];
-      estado.canais = Array.isArray(d.canais) ? d.canais : [];
-      estado.hubAtivo = d.hub_ativo !== false;
-      if (typeof d.hub_url === 'string' && /^https:\/\//.test(d.hub_url)) estado.hubUrl = d.hub_url.replace(/\/$/, '');
-      if (estado.ficha && !clienteDe(estado.ficha)) estado.ficha = '';
+      aplicarCarteira(d);
     } catch (e) { if (minha === geracao) estado.erro = e.message; }
     if (minha !== geracao) return;
     estado.carregando = false; pintar();
@@ -667,7 +676,7 @@
     const trabalhar = async () => {
       for (let c = fila.shift(); c; c = fila.shift()) {
         try {
-          const d = await lerJson(`/api/painel?area=midia&acao=cliente&cliente_id=${encodeURIComponent(c.id)}&dias=${dias}`);
+          const d = await lerJson(`/api/painel?area=midia&acao=cliente&cliente_id=${encodeURIComponent(c.id)}&dias=${dias}`, { vbGuardar: true });
           mapa[c.id] = { estado: 'pronto', dados: d.meta || { estado: 'sem_dados' }, registros: Array.isArray(d.registros) ? d.registros : [] };
         } catch { mapa[c.id] = { estado: 'falhou' }; }
         if (minha === geracao && janela && !janela.hidden && (dias === estado.dias || dias === 7)) pintarCorpoNoQuadro();
@@ -675,6 +684,19 @@
     };
     await Promise.all([trabalhar(), trabalhar(), trabalhar(), trabalhar()]);
   }
+  // Dado novo do servidor por trás do guardado (vybe-cache-local.js): entra quieto, sem "Carregando…" nem lote de novo.
+  const aVista = () => Boolean(janela && !janela.hidden && janela.isConnected !== false);
+  globalThis.vbCacheLocal?.aoMudar?.('midia:carteira', async () => {
+    if (!aVista() || estado.carregando) return;
+    try { aplicarCarteira(await lerJson('/api/painel?area=midia&acao=carteira', { vbGuardar: true })); } catch { return; }
+    pintar(); buscarMetas(estado.dias);
+  });
+  globalThis.vbCacheLocal?.aoMudar?.('midia:cliente', async (chave) => {
+    const q = new URL(chave, 'http://x').searchParams, id = q.get('cliente_id'), dias = Number(q.get('dias')) || 7;
+    const mapa = metas[dias]; if (!id || !mapa?.[id]) return;
+    try { const d = await lerJson(chave, { vbGuardar: true }); mapa[id] = { estado: 'pronto', dados: d.meta || { estado: 'sem_dados' }, registros: Array.isArray(d.registros) ? d.registros : [] }; } catch { return; }
+    if (aVista() && (dias === estado.dias || dias === 7)) pintarCorpoNoQuadro();
+  });
   // O que a aba aberta precisa (Histórico, Campanhas, Resumo da semana, anúncios do Resumo), uma vez por cliente.
   async function buscarDaAba() {
     const id = estado.ficha, aba = estado.aba, chave = chaveDaAba();

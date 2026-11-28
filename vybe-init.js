@@ -47,6 +47,9 @@ function abrirAtividadeDoLink() {
 }
 
 function iniciarPainel() {
+  // Cache local (vybe-cache-local.js): antes de qualquer leitura guardada, confere se é desta pessoa e desta versão do
+  // painel; se não for, apaga tudo (inclusive a cópia da produção que o hydrateProductionCache lê logo abaixo).
+  try { globalThis.vbCacheLocal?.entrar?.(sessaoAtual()); } catch { /* sem cache local: segue direto do servidor */ }
   document.body.classList.remove('auth-pending');
   // Depois de garantirSessao(), então já se sabe de quem são os avisos.
   if (typeof iniciarNotificacoes === 'function') iniciarNotificacoes();

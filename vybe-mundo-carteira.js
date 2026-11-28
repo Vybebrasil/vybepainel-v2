@@ -129,7 +129,7 @@
   }
   async function pedir(corpo) {
     const r = await fetch(API, corpo ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }
-      : { credentials: 'same-origin', cache: 'no-store' });
+      : { credentials: 'same-origin', cache: 'no-store', vbGuardar: true });
     let d = {};
     try { d = await r.json(); } catch { /* corpo vazio */ }
     if (!r.ok) throw Object.assign(new Error(d?.error || `A Carteira não respondeu (${r.status}).`), { status: r.status, aguardando: Boolean(d?.aguardando) });
@@ -147,10 +147,13 @@
     try { await pedir({ acao: 'saude_registrar', itens }); try { localStorage.setItem(chave, '1'); } catch { /* ok */ } }
     catch (e) { console.warn('Carteira: nota do mês não foi guardada.', e?.message); }
   }
-  async function carregar() {
-    estado.carregando = true;
-    estado.erro = '';
-    pintar();
+  // quieto: dado novo chegando por trás do guardado (vybe-cache-local.js): sem "Carregando…", só o que mudou repinta.
+  async function carregar({ quieto = false } = {}) {
+    if (!quieto) {
+      estado.carregando = true;
+      estado.erro = '';
+      pintar();
+    }
     if (!cadastro().length && typeof ensureClientMasterSources === 'function') { try { await ensureClientMasterSources(); } catch { /* o cadastro avisa */ } }
     try { estado.servidor = await pedir(); }
     catch (e) { if (e.aguardando) estado.servidor = { aguardando: true }; else estado.erro = e.message; }
@@ -160,6 +163,7 @@
     pintar();
     guardarNotas();
   }
+  globalThis.vbCacheLocal?.aoMudar?.('carteira', () => { const j = estado.janela; if (j && !j.hidden && j.isConnected !== false && estado.servidor) carregar({ quieto: true }); });
   async function gravar(corpo, ok) {
     if (estado.salvando) return;
     estado.salvando = true;
@@ -1298,7 +1302,8 @@
       'data-vc-busca', 'data-vc-busca-abre', 'data-vc-como', 'data-vc-vista-ct', 'data-vc-filtro-ct', 'data-vc-filtro-ch', 'data-vc-serie-ct', 'data-vc-vista-ch', 'data-vc-hist-ch', 'data-vc-registrar'].find((a) => foco.hasAttribute(a)) : null;
     const valor = chave ? foco.getAttribute(chave) : null, item = foco?.dataset?.vcCli;
     j.className = TELAS_M.has(estado.aba) ? 'vc-janela d3m-d-m' : 'vc-janela';
-    j.innerHTML = htmlJanela();
+    // Só o que mudou (vybe-core.js, vbTrocarConteudo): dado novo não redesenha a janela inteira.
+    (globalThis.vbTrocarConteudo || ((e, h) => { e.innerHTML = h; }))(j, htmlJanela());
     j.classList?.[estado.aba === 'onboarding' ? 'add' : 'remove']?.('ob2-janela'); // a janela de vidro da prancha V2 (zm-b-modulos.css)
     if (chave === 'data-vc-busca-onb' || chave === 'data-vc-busca') { const campo = j.querySelector(`[${chave}]`); campo?.focus?.(); campo?.setSelectionRange?.(campo.value.length, campo.value.length); }
     const novoCorpo = j.querySelector('.vc-corpo');

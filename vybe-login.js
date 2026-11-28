@@ -279,6 +279,8 @@ function consultarSessaoDaAbertura() {
 async function garantirSessao() {
   SESSAO_ATUAL = await consultarSessaoDaAbertura();
   if (SESSAO_ATUAL) return SESSAO_ATUAL;
+  // Sem sessão (saiu, expirou ou outra pessoa vai entrar): nada guardado da anterior fica no disco.
+  try { globalThis.vbCacheLocal?.semSessao?.(); } catch { /* sem cache local */ }
   // O painel não pode aparecer por trás do login.
   document.getElementById('loading')?.classList.remove('show');
   document.getElementById('mode-gate')?.classList.remove('open');
@@ -290,6 +292,8 @@ async function sairDaSessao() {
   try {
     const r = await fetch('/api/sessao', { method: 'DELETE', credentials: 'same-origin' });
     if (!r.ok) throw new Error('Não foi possível encerrar a sessão.');
+    // O cache local (vybe-cache-local.js) sai inteiro: o último dado de cada módulo era desta pessoa.
+    try { await globalThis.vbCacheLocal?.sair?.(); } catch { /* sem cache local */ }
     for (const chave of Object.keys(localStorage)) {
       // "Continuar de onde parou" é guardado por pessoa (vybe.continuar.<id>): fica para a próxima entrada dela.
       if (chave.startsWith('vybe') && chave !== ULTIMO_ROSTO && !chave.startsWith('vybe.continuar.')) localStorage.removeItem(chave);

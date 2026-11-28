@@ -35,6 +35,8 @@ async function conferirVersaoPainel() {
     if (!r.ok) return;
     const { versao } = await r.json();
     if (!versao || versao === VERSAO_PAINEL) return;
+    // O que o cache local guardou é da versão de antes (vybe-cache-local.js): sai antes de recarregar.
+    try { await globalThis.vbCacheLocal?.versaoNova?.(); } catch { /* sem cache local */ }
     if (document.visibilityState === 'hidden' || !painelOcupado()) location.reload();
     else avisarVersaoNova();
   } catch { /* sem rede: tenta de novo depois */ }

@@ -73,7 +73,7 @@
   // ---------- rede ----------
   async function pedir(metodo, consulta, corpo) {
     const qs = Object.entries(consulta || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
-    const r = await fetch(URL_API + qs, { method: metodo, credentials: 'same-origin', cache: 'no-store',
+    const r = await fetch(URL_API + qs, { method: metodo, credentials: 'same-origin', cache: 'no-store', vbGuardar: metodo === 'GET',
       headers: corpo ? { 'Content-Type': 'application/json' } : undefined, body: corpo ? JSON.stringify(corpo) : undefined });
     let d = {}; try { d = await r.json(); } catch { /* resposta sem corpo */ }
     if (!r.ok) throw Object.assign(new Error(d.error || 'Não foi possível falar com o servidor.'), { status: r.status });
@@ -85,8 +85,9 @@
     if (aba === 'projetos') return { aba, semana: estado.semana };
     return { aba };
   }
-  async function carregar(aba = estado.aba) {
-    estado.carregando = true; estado.erro = ''; pintar();
+  // quieto: dado novo chegando por trás do guardado (vybe-cache-local.js): sem "Carregando…", só o que mudou repinta.
+  async function carregar(aba = estado.aba, { quieto = false } = {}) {
+    if (!quieto) { estado.carregando = true; estado.erro = ''; pintar(); }
     try { estado.dados[aba] = await pedir('GET', consultaDa(aba)); }
     catch (e) { estado.erro = e.message; if (e.status === 403 && SO_GESTAO.has(aba)) estado.dados[aba] = { proibido: true }; }
     finally { estado.carregando = false; pintar(); }
@@ -95,6 +96,7 @@
     if (aba === 'produtividade' && estado.dados.produtividade?.gestao) await carregarCarga();
     if (aba === 'rh' && gestao() && window.VybeFinancas?.carregar) await window.VybeFinancas.carregar('rh', mesFolha()).then(() => { if (estado.aba === 'rh') pintar(); });
   }
+  globalThis.vbCacheLocal?.aoMudar?.('setor_pessoas', () => { const j = estado.janela; if (j && !j.hidden && j.isConnected !== false && estado.dados[estado.aba]) carregar(estado.aba, { quieto: true }); });
   async function carregarCarga() {
     try { const c = await pedir('GET', { aba: 'projetos', semana: estado.semanaCarga || '' }); if (estado.dados.produtividade) estado.dados.produtividade.cargaSemana = c; }
     catch { if (estado.dados.produtividade) estado.dados.produtividade.cargaSemana = { erro: true }; }
