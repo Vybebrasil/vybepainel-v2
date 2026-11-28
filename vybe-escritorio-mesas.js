@@ -227,9 +227,14 @@ function mesaPrazoVezHtml(j) {
   if (!j.prazo_vez || j.estado !== "jogando") return "";
   return `<span class="vez-prazo" data-ate="${new Date(j.prazo_vez).getTime()}" data-total="${j.tempo_vez || 30}" role="timer" aria-label="Tempo da vez"><i></i><b></b></span>`;
 }
+// Sem mesa com prazo na tela ou com a aba escondida, não varre a página (frente portras, 28/11/2026: depois de abrir os
+// Jogos uma vez, este relógio procurava .vez-prazo na página inteira 4 vezes por segundo, para sempre).
+{
+const MESAS_PRAZOS = typeof document !== "undefined" ? document.getElementsByClassName("vez-prazo") : [];
 setInterval(() => {
-  if (typeof document === "undefined") return;
-  for (const el of document.querySelectorAll(".vez-prazo[data-ate]")) {
+  if (typeof document === "undefined" || document.hidden || !MESAS_PRAZOS.length) return;
+  for (const el of [...MESAS_PRAZOS]) {
+    if (!el.dataset.ate) continue;
     const ms = Number(el.dataset.ate) - Date.now(), s = Math.max(0, Math.ceil(ms / 1000));
     el.style.setProperty("--p", String(Math.max(0, Math.min(1, ms / (Number(el.dataset.total) * 1000)))));
     el.querySelector("b").textContent = String(s);
@@ -237,6 +242,7 @@ setInterval(() => {
     el.classList.toggle("pouco", pouco);
   }
 }, 250);
+}
 // Moldura da partida: a mesa à esquerda (cima = a outra pessoa, baixo = eu) e
 // o painel com resultado, status, aposta, o que o jogo quiser e as ações.
 function desenharJogoMesa(chave) {

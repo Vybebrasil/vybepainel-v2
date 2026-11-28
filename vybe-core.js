@@ -316,19 +316,28 @@ const AVISO_CURTO_TETO_FOCO = 8000;
 // abertura. Agora o vigia só refaz a conta quando algo mudou: tamanho da janela, classes do body (troca de tela), a
 // própria caixa, quantos controles há na página, ou um gesto há menos de 2 s (clique, tecla, rolagem). Quem chama
 // ajustarAvisosCurtos direto (aviso novo, aviso que sai, pílula que fecha) continua refazendo na hora.
+// Gesto (frente portras, 28/11/2026): depois de qualquer clique, rolagem ou tecla, o vigia refazia a conta inteira em
+// toda volta por 2 s (quatro contas seguidas com a página cheia). Agora o gesto pede UMA conta, quando assenta
+// (AVISO_CURTO_ASSENTA sem gesto novo): rolando sem parar, espera parar; parou, mede uma vez. A marca também ficou barata:
+// contava os controles da página com o seletor inteiro a cada 500 ms; agora conta os elementos numa lista viva.
 let AVISO_CURTO_MARCA = '';
+const AVISO_CURTO_ASSENTA = 400;
 let AVISO_CURTO_GESTO = 0;
+let AVISO_CURTO_GESTO_MEDIDO = 0;
+let AVISO_CURTO_TODOS = null;
 function marcaDosAvisosCurtos() {
   const caixa = document.getElementById('vv-wa-avisos');
   if (!caixa) return '';
   const filhos = [...caixa.children].map((x) => (x.hidden ? 0 : 1)).join('');
   return [window.innerWidth, window.innerHeight, document.body?.className, caixa.className, caixa.getAttribute('style') || '', filhos,
-    document.querySelectorAll(AVISO_CURTO_CONTROLES).length].join('|');
+    (AVISO_CURTO_TODOS ||= document.getElementsByTagName('*')).length].join('|');
 }
 function vigiarAvisosCurtos() {
   const caixa = document.getElementById('vv-wa-avisos');
   const marca = caixa && caixa.children.length ? marcaDosAvisosCurtos() : '';
-  if (marca && marca === AVISO_CURTO_MARCA && Date.now() - AVISO_CURTO_GESTO > 2000) return;
+  const gestoPendente = AVISO_CURTO_GESTO > AVISO_CURTO_GESTO_MEDIDO, assentou = Date.now() - AVISO_CURTO_GESTO >= AVISO_CURTO_ASSENTA;
+  if (marca && marca === AVISO_CURTO_MARCA && !(gestoPendente && assentou)) return;
+  if (gestoPendente && assentou) AVISO_CURTO_GESTO_MEDIDO = AVISO_CURTO_GESTO;
   ajustarAvisosCurtos();
   AVISO_CURTO_MARCA = marcaDosAvisosCurtos();
 }

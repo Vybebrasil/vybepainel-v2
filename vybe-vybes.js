@@ -29,6 +29,10 @@ async function chooseVybesMode(opcoes) {
 // A linha de baixo do cartão: se a central está no ar e o que quem olha pode fazer nela. Só pergunta com a tela de
 // módulos aberta, e no máximo a cada 2 min (o bot republica o túnel a cada 3). Sem resposta, a linha fica vazia.
 let vybesConferidoEm = 0;
+// Sem resposta (central fora, 503): tenta de novo em 15 s, depois 30 s, 60 s e então no ritmo normal de 2 min. Antes
+// repetia a cada 15 s enquanto a central estivesse fora (frente portras, 28/11/2026).
+let vybesFalhas = 0;
+const vybesEsperaDaFalha = (n) => Math.min(15e3 * 2 ** Math.max(0, n - 1), 120e3);
 async function conferirCartaoVybes(forcar = false) {
   const cartao = document.getElementById('station-vybes'), linha = document.getElementById('metrica-vybes');
   const gate = document.getElementById('mode-gate');
@@ -41,13 +45,14 @@ async function conferirCartaoVybes(forcar = false) {
     const r = await fetch('/api/painel?area=vybes', { credentials: 'same-origin' });
     if (!r.ok) throw new Error();
     const { noAr, agir, whatsapp } = await r.json();
+    vybesFalhas = 0;
     cartao.classList.toggle('fora', !noAr);
     // Central no ar com o WhatsApp do bot desconectado: abre normal; só o que sai no WhatsApp espera ele voltar.
     const html = noAr && whatsapp === false ? '<b>WhatsApp desconectado</b><span>a central está no ar; envios esperam o WhatsApp voltar</span>'
       : noAr ? `<b>Ao vivo</b><span>${agir ? 'você vê e pede ações' : 'você acompanha tudo'}</span>`
       : '<b>Fora do ar</b><span>volta quando o PC do Paulo ligar</span>';
     if (linha.innerHTML !== html) linha.innerHTML = html;
-  } catch { cartao.classList.remove('fora'); linha.textContent = ''; vybesConferidoEm = Date.now() - 105e3; } // tenta de novo em 15 s
+  } catch { cartao.classList.remove('fora'); linha.textContent = ''; vybesFalhas++; vybesConferidoEm = Date.now() - (120e3 - vybesEsperaDaFalha(vybesFalhas)); }
 }
 setInterval(conferirCartaoVybes, 10e3);
 document.addEventListener('visibilitychange', () => conferirCartaoVybes());

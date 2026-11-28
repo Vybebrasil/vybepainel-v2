@@ -33,7 +33,8 @@ export function criarAgendadorQuadros(passo, { frame = requestAnimationFrame, ca
     }
     // Uma atualização dentro de passo pode ter pedido o próximo RAF; não deixe um timer paralelo.
     if (continuar || raf !== null) acordar();
-    else espera = timer(() => { espera = null; executar(agora()); }, 500);
+    // null = dormindo (cena pausada, fora da tela ou aba escondida): nenhum relógio; quem acorda chama acordar().
+    else if (continuar !== null) espera = timer(() => { espera = null; executar(agora()); }, 500);
   }
   return { acordar, destruir() { encerrado = true; if (raf !== null) cancelarFrame(raf); if (espera !== null) cancelarTimer(espera); raf = espera = null; } };
 }
@@ -418,7 +419,11 @@ export function criarMotor(canvas, { reduzirMovimento = false } = {}) {
   io.observe(canvas);
   function passo(t) {
     // Transmitindo a tela com o Vybe OS fora de vista (vybe-escritorio.js): para; o agendador confere de novo em 0,5 s.
-    if (destruido || pausado || contextoPerdido || !visivel || document.hidden || globalThis.vbTransmitindoFora?.()) return false;
+    // Pausada (outro módulo aberto), fora da tela ou aba escondida: dorme sem relógio (frente portras, 28/11/2026: no Hoje
+    // o agendador do Centro ainda conferia duas vezes por segundo). Acordam: pausar(false), o IntersectionObserver e a
+    // volta da aba (visibilitychange), todos por invalidar().
+    if (destruido || pausado || !visivel || document.hidden) return null;
+    if (contextoPerdido || globalThis.vbTransmitindoFora?.()) return false;
     const interagindo = arrasto || pinca || voo || vel.lengthSq() > 0.01;
     // Mexendo: todo quadro. Parado, o que só enfeita (nuvem, água, o V girando, passantes) anda a 30 qps constantes e,
     // depois de 1 min sem mexer, o mapa vira "foto": para de ser desenhado até alguém mexer (ou um dado novo chegar).
@@ -525,7 +530,7 @@ export function criarMotor(canvas, { reduzirMovimento = false } = {}) {
       if (destruido) return;
       destruido = true; pausado = true; ciclo.destruir(); eventos.abort(); io.disconnect(); ro.disconnect();
       liberarCena(cena);
-      acabamento.destruir(); renderer.renderLists.dispose(); renderer.dispose();
+      acabamento.destruir(); renderer.renderLists.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); // solta o contexto WebGL
       animadores.length = clicaveis.length = rotulos.length = 0;
       for (const lista of Object.values(ouvintes)) lista.length = 0;
       camadaRotulos.remove();

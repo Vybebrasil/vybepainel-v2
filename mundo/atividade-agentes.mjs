@@ -49,17 +49,21 @@ export function apresentarAgente(a) {
  return {...a,estado,...ESTADOS_REAIS[estado]};
 }
 export function referenciaDaPeca(ref) { return typeof ref==='string' && /^vybe:[1-9]\d{0,19}$/.test(ref) ? ref : null; }
+// Central fora (503 com o bot desligado): a 2ª falha seguida espera 30 s, depois 1, 2 e no máximo 5 min, em vez de pedir de
+// novo a cada 15 s (frente portras, 28/11/2026). Voltou a responder, volta aos 15 s. Forçar (abrir a tela) pede na hora.
+export const AGENTES_ESPERA_MAX=300000;
 export function criarFonteAgentes({buscar,agora=Date.now,intervalo=15000}) {
- let estado={dados:null,atualizadoEm:null,erro:false},tentadoEm=-Infinity,pendente=null,geracao=0;
+ let estado={dados:null,atualizadoEm:null,erro:false},tentadoEm=-Infinity,pendente=null,geracao=0,falhas=0;
+ const espera=()=>falhas>1?Math.min(intervalo*2**(falhas-1),AGENTES_ESPERA_MAX):intervalo;
  return {
   ler:()=>estado,
   limpar(){geracao++;estado={dados:null,atualizadoEm:null,erro:false};tentadoEm=-Infinity;},
   atualizar(forcar=false){
    if(pendente)return pendente;
-   if(!forcar && agora()-tentadoEm<intervalo)return Promise.resolve(estado);
+   if(!forcar && agora()-tentadoEm<espera())return Promise.resolve(estado);
    tentadoEm=agora(); const requisicao=geracao;
-   pendente=Promise.resolve().then(buscar).then(d=>{if(requisicao===geracao)estado={dados:{...validarAgentes(d),atribuicoes:Array.isArray(d?.atribuicoes)?d.atribuicoes:null,rotinas:d?.rotinas&&typeof d.rotinas==='object'&&!Array.isArray(d.rotinas)?d.rotinas:{}},atualizadoEm:agora(),erro:false};})
-    .catch(()=>{if(requisicao===geracao)estado={...estado,erro:true};}).then(()=>estado).finally(()=>{pendente=null;});
+   pendente=Promise.resolve().then(buscar).then(d=>{falhas=0;if(requisicao===geracao)estado={dados:{...validarAgentes(d),atribuicoes:Array.isArray(d?.atribuicoes)?d.atribuicoes:null,rotinas:d?.rotinas&&typeof d.rotinas==='object'&&!Array.isArray(d.rotinas)?d.rotinas:{}},atualizadoEm:agora(),erro:false};})
+    .catch(()=>{falhas++;if(requisicao===geracao)estado={...estado,erro:true};}).then(()=>estado).finally(()=>{pendente=null;});
    return pendente;
   }
  };

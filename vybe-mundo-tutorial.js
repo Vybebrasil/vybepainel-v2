@@ -340,6 +340,7 @@
   // tamanho da tela confere na hora.
   let tique = 0;
   function reposicionar(agora) {
+    if (doc?.hidden) return; // aba escondida: ninguém vê o balão; a volta repõe no tique seguinte (frente portras)
     tique++;
     if (passeio) posicionarPasseio();
     if (dicaAtual && (agora === true || !dicaAtual.balao.hidden || tique % 5 === 0)) posicionarDica();

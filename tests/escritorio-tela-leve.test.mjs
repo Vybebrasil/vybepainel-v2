@@ -218,7 +218,7 @@ test('pausa do mundo: mapa, intervalos e motores 3D consultam vbTransmitindoFora
   ci.vbTransmitindoFora = () => false; t.tique();
   assert.equal(n, 1);
   // Motores 3D (cidade, sala e quarto): o mesmo portão no laço.
-  assert.match(ler('mundo/motor.mjs'), /document\.hidden \|\| globalThis\.vbTransmitindoFora\?\.\(\)\) return false;/);
+  assert.match(ler('mundo/motor.mjs'), /contextoPerdido \|\| globalThis\.vbTransmitindoFora\?\.\(\)\) return false;/);
   assert.match(ler('mundo/sala.mjs'), /if \(document\.hidden \|\| globalThis\.vbTransmitindoFora\?\.\(\)\) return;/);
   const quarto = ler('mundo/quarto.mjs');
   assert.match(quarto, /!document\.hidden && !globalThis\.vbTransmitindoFora\?\.\(\)\) pedido = requestAnimationFrame\(passo\)/);

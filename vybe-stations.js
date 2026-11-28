@@ -51,8 +51,12 @@
 
 
 
+  // Aba escondida não conta segundos (frente portras, 28/11/2026): a volta da aba acerta tudo no tique seguinte. A lista
+  // viva (getElementsByClassName) evita varrer a página inteira com seletor a cada segundo.
+  const relogiosVivos = document.getElementsByClassName('live-timer');
   setInterval(() => {
-    document.querySelectorAll('.live-timer').forEach(el => {
+    if (document.hidden || !relogiosVivos.length) return;
+    [...relogiosVivos].forEach(el => {
       const start = new Date(el.dataset.start).getTime();
       if (!start || isNaN(start)) return;
       const diff = Math.max(0, Math.floor((Date.now() - start) / 1000));

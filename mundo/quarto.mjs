@@ -144,7 +144,10 @@ function adiantarArte(classe) {
 }
 export function retratoDoMovel(classe, lado = 96, vivo = null) {
   const chave = classe + '|' + lado;
-  if (vivo) { if (!interessados.has(chave)) interessados.set(chave, new Set()); interessados.get(chave).add(vivo); }
+  // Só quem ainda espera a vez entra na lista: com a foto já tirada (ou em curso), ninguém mais limpa a lista, e cada
+  // abertura da Loja ou das Conquistas deixava ali um 'vivo' por móvel, segurando a imagem e a janela inteira que já
+  // tinham saído da página (frente portras, 28/11/2026: +430 nós e +46 ouvintes por visita à Loja).
+  if (vivo && (!retratos.has(chave) || interessados.has(chave))) { if (!interessados.has(chave)) interessados.set(chave, new Set()); interessados.get(chave).add(vivo); }
   if (!retratos.has(chave)) {
     const chaveGuardada = `retrato|${VERSAO_RETRATO}|${chave}`, antes = filaDeFotos; // a vez na fila é marcada agora
     const vez = guardado.ler(chaveGuardada).then((salvo) => (typeof salvo === 'string' && salvo.startsWith('data:image/') ? salvo : (adiantarArte(classe), antes).then(async () => {
@@ -977,7 +980,10 @@ export function abrirQuarto(canvas, { quarto = {}, vitrine = false } = {}) {
       window.removeEventListener('keydown', teclaAndar); window.removeEventListener('keyup', soltarAndar); try { globalThis.escritorioPararTeclado?.(); } catch { /* sem o motor */ }
       ro.disconnect(); io?.disconnect(); document.removeEventListener('visibilitychange', aoVoltarAba); window.removeEventListener('focus', aoVoltarAba);
       for (const b of pessoas.values()) b.el.remove(); pessoas.clear();
-      liberar(cena); acabamento.destruir(); renderer.dispose();
+      // A placa de vídeo só solta o contexto WebGL quando ele é perdido: com o dispose() sozinho, cada visita à Minha sala
+      // deixava um contexto vivo (frente portras, 28/11/2026: +1 a cada volta; o Chrome derruba o mais antigo depois de 16,
+      // e o mais antigo é a cidade do Centro).
+      liberar(cena); acabamento.destruir(); renderer.dispose(); renderer.forceContextLoss?.();
     },
   };
 }
