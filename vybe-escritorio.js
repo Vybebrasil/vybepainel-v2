@@ -4800,11 +4800,20 @@ async function enviarChatEscritorio(form) {
 // A tela mostrada vai sem áudio do computador: com ele, a voz de quem está na
 // conversa era capturada de novo e voltava para a sala (voz em dobro, com
 // atraso). O SDK sempre pede áudio; aqui o pedido sai sem.
+// A qualidade escolhida também já vai no pedido (Paulo, 28/11/2026: "stremar a tela pesa muito"): antes a captura
+// abria no teto da Nítida (1080p) e só caía para a escolhida depois de a tela subir na chamada. A dica de conteúdo
+// ("detail"/"text") diz ao codificador que é tela com letra: guarda a nitidez e corta quadros, não resolução.
 function escritorioTelaSemAudio() {
   const md = navigator.mediaDevices;
   if (!md?.getDisplayMedia || md.getDisplayMedia.vybeSemAudio) return;
   const original = md.getDisplayMedia.bind(md);
-  const semAudio = (c = {}) => original({ ...c, audio: false, systemAudio: "exclude", selfBrowserSurface: "exclude", surfaceSwitching: "include" });
+  const semAudio = async (c = {}) => {
+    const nivel = escritorioQualidadeTela();
+    const video = { ...(c.video && typeof c.video === "object" ? c.video : {}), ...escritorioRestricaoTela(nivel) };
+    const s = await original({ ...c, video, audio: false, systemAudio: "exclude", selfBrowserSurface: "exclude", surfaceSwitching: "include" });
+    try { const f = s?.getVideoTracks?.()[0]; if (f) f.contentHint = escritorioDicaTela(nivel); } catch { /* navegador sem contentHint */ }
+    return s;
+  };
   semAudio.vybeSemAudio = true;
   md.getDisplayMedia = semAudio;
 }
@@ -4923,7 +4932,7 @@ function escritorioVozCaiu(meeting) {
   Promise.allSettled([["audioEnabled", "disableAudio"], ["videoEnabled", "disableVideo"], ["screenShareEnabled", "disableScreenShare"]]
     .filter(([flag]) => meeting?.self?.[flag]).map(([, metodo]) => Promise.resolve().then(() => meeting.self[metodo]())))
     .then(() => meeting?.leave?.()).catch(() => {});
-  document.getElementById("office-minha-tela")?.remove();
+  escritorioFecharPreviaTela();
   escritorioAviso("A conversa caiu. Reconectando…");
   atualizarDockEscritorio();
   escritorioTentarVozDeNovo();
@@ -5566,7 +5575,8 @@ function renderMidiaEscritorio() {
       v.play?.().catch(() => {});
     }
     if (p.screenShareEnabled && p.screenShareTracks?.video) {
-      const v = videoDaFaixa(p.screenShareTracks.video, true);
+      // A própria tela: cópia pequena e lenta (a captura inteira tocando aqui custava decodificar e compor de novo).
+      const v = videoDaFaixa(eu ? escritorioFaixaPreviaTela(p.screenShareTracks.video) : p.screenShareTracks.video, !eu);
       tile.append(v);
       v.play?.().catch(() => {});
       // Quem assiste pede a quem mostra uma tela mais nítida ou mais leve.
@@ -5711,12 +5721,41 @@ const escritorioNivelAudio = {
   },
 };
 function escritorioPessoasFalando() { return new Set(escritorioNivelAudio.falando); }
+// Prévia da própria tela (Paulo, 28/11/2026: "stremar a tela pesa muito... para quem tá streamando"): quem
+// transmite tocava a captura inteira em três <video> (a prévia, o quadradinho da conversa e o palco do mundo), cada
+// um compondo 720p a 12 quadros por segundo só para a pessoa conferir o que mostra. Agora todos tocam uma cópia
+// pequena e lenta da faixa; a que vai para a chamada continua na qualidade escolhida.
+const ESCRITORIO_PREVIA_TELA = { width: { max: 480 }, height: { max: 270 }, frameRate: { max: 2 } };
+function escritorioFaixaPreviaTela(faixa) {
+  if (!faixa) { escritorioSoltarPreviaTela(); return null; }
+  const atual = escritorio.previaTela;
+  if (atual?.de === faixa && atual.faixa.readyState !== "ended") return atual.faixa;
+  escritorioSoltarPreviaTela();
+  let leve;
+  try { leve = faixa.clone(); } catch { return faixa; }
+  Promise.resolve(leve.applyConstraints?.(ESCRITORIO_PREVIA_TELA)).catch(() => {});
+  escritorio.previaTela = { de: faixa, faixa: leve };
+  return leve;
+}
+// A cópia viva manteria a captura ligada depois de parar: sai junto com a tela.
+function escritorioSoltarPreviaTela() {
+  const p = escritorio.previaTela;
+  escritorio.previaTela = null;
+  try { p?.faixa?.stop(); } catch { /* já parou */ }
+}
+function escritorioFecharPreviaTela() {
+  document.getElementById("office-minha-tela")?.remove();
+  escritorioSoltarPreviaTela();
+  escritorioAjustarPausaTela();
+}
 // Mini tela de quem está mostrando a tela (como no Meet): vê o que está
 // transmitindo e pode trocar a tela/janela ou parar.
 function escritorioPreviaTela(self) {
   let el = document.getElementById("office-minha-tela");
-  const track = self?.screenShareEnabled && self.screenShareTracks?.video;
-  if (!track) { el?.remove(); return; }
+  const original = self?.screenShareEnabled && self.screenShareTracks?.video;
+  if (!original) { escritorioFecharPreviaTela(); return; }
+  const track = escritorioFaixaPreviaTela(original);
+  escritorioAjustarPausaTela();
   if (!el) {
     el = document.createElement("section");
     el.id = "office-minha-tela";
@@ -5770,7 +5809,7 @@ async function sairChamadaEscritorio({ manual = false } = {}) {
     if (!escritorio.chamada) {
       document.getElementById("office-call")?.setAttribute("hidden", "");
       document.getElementById("office-call-media")?.replaceChildren();
-      document.getElementById("office-minha-tela")?.remove();
+      escritorioFecharPreviaTela();
       for (const id of escritorio.mapa?.idsNoMapa() || []) escritorio.mapa.anexarVideo(id, null);
     }
     atualizarDockEscritorio();
@@ -5780,6 +5819,23 @@ window.addEventListener("pagehide", () => {
   escritorio.socket?.close();
   escritorio.chamada?.leave();
 });
+// Transmitindo a tela com o Vybe OS fora de vista (outra janela em foco ou a aba escondida): o mundo do Escritório,
+// as animações infinitas e os intervalos de pintura param, porque ninguém olha para eles e a CPU vai para a captura
+// e o codificador (Paulo, 28/11/2026). Voltou para o Vybe OS ou parou de transmitir, tudo volta no tique seguinte.
+// O mapa (mapaForaDeVista), os motores 3D (mundo/motor, sala, quarto) e vbIntervalo consultam vbTransmitindoFora.
+function escritorioTransmitindoFora() {
+  if (!escritorio.chamada?.self?.screenShareEnabled || typeof document === "undefined") return false;
+  return Boolean(document.hidden || (typeof document.hasFocus === "function" && !document.hasFocus()));
+}
+function escritorioAjustarPausaTela() {
+  const fora = escritorioTransmitindoFora();
+  if (typeof vbPausarPorTela === "function") vbPausarPorTela(fora);
+  return fora;
+}
+globalThis.vbTransmitindoFora = escritorioTransmitindoFora;
+globalThis.window?.addEventListener?.("focus", escritorioAjustarPausaTela);
+globalThis.window?.addEventListener?.("blur", escritorioAjustarPausaTela);
+globalThis.document?.addEventListener?.("visibilitychange", escritorioAjustarPausaTela);
 
 // WASD/setas valem em qualquer lugar do escritório, não só com o mapa focado;
 // campos de texto, modais e a abertura ficam de fora.
@@ -5821,17 +5877,22 @@ const ESCRITORIO_QUALIDADE_TELA = {
 function escritorioQualidadeTela() {
   try { const q = localStorage.getItem("vybe-escritorio-qualidade-tela"); return ESCRITORIO_QUALIDADE_TELA[q] ? q : "equilibrada"; } catch { return "equilibrada"; }
 }
-function escritorioLimiteTela() {
-  const q = ESCRITORIO_QUALIDADE_TELA.nitida;
-  return { width: { max: q.w }, height: { max: q.h }, frameRate: { ideal: 12, max: q.fps } };
+// Teto da captura na qualidade escolhida: a tela já abre nele (escritorioTelaSemAudio e o init do RealtimeKit).
+function escritorioRestricaoTela(nivel = escritorioQualidadeTela()) {
+  const q = ESCRITORIO_QUALIDADE_TELA[nivel] || ESCRITORIO_QUALIDADE_TELA.equilibrada;
+  return { width: { max: q.w }, height: { max: q.h }, frameRate: { ideal: q.fps, max: q.fps } };
 }
+// Nítida é para planilha e texto miúdo ("text": cada letra no lugar); as outras guardam o detalhe ("detail").
+function escritorioDicaTela(nivel = escritorioQualidadeTela()) { return nivel === "nitida" ? "text" : "detail"; }
+function escritorioLimiteTela() { return escritorioRestricaoTela(); }
 async function aplicarQualidadeTelaEscritorio() {
-  const self = escritorio.chamada?.self, q = ESCRITORIO_QUALIDADE_TELA[escritorioQualidadeTela()];
+  const self = escritorio.chamada?.self, nivel = escritorioQualidadeTela(), q = ESCRITORIO_QUALIDADE_TELA[nivel];
   if (!self?.screenShareEnabled) return;
-  const restricao = { width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps } };
-  try { await self.updateScreenshareConstraints?.(restricao); } catch {}
-  // Também direto na faixa de vídeo (vale mesmo se o SDK ignorar o pedido).
-  try { await self.screenShareTracks?.video?.applyConstraints({ width: { max: q.w }, height: { max: q.h }, frameRate: { max: q.fps } }); } catch {}
+  const faixa = self.screenShareTracks?.video;
+  try { await self.updateScreenshareConstraints?.({ width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps } }); } catch {}
+  // Também direto na faixa de vídeo (vale mesmo se o SDK ignorar o pedido); chega por último, então é o que fica.
+  try { await faixa?.applyConstraints(escritorioRestricaoTela(nivel)); } catch {}
+  try { if (faixa) faixa.contentHint = escritorioDicaTela(nivel); } catch {}
 }
 async function qualidadeTelaEscritorio(nivel) {
   if (!ESCRITORIO_QUALIDADE_TELA[nivel]) return;

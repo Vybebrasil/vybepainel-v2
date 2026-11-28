@@ -417,7 +417,8 @@ export function criarMotor(canvas, { reduzirMovimento = false } = {}) {
   const io = new IntersectionObserver(([e]) => { visivel = e.isIntersecting; if (visivel) invalidar(); }, { threshold: 0.01 });
   io.observe(canvas);
   function passo(t) {
-    if (destruido || pausado || contextoPerdido || !visivel || document.hidden) return false;
+    // Transmitindo a tela com o Vybe OS fora de vista (vybe-escritorio.js): para; o agendador confere de novo em 0,5 s.
+    if (destruido || pausado || contextoPerdido || !visivel || document.hidden || globalThis.vbTransmitindoFora?.()) return false;
     const interagindo = arrasto || pinca || voo || vel.lengthSq() > 0.01;
     // Mexendo: todo quadro. Parado, o que só enfeita (nuvem, água, o V girando, passantes) anda a 30 qps constantes e,
     // depois de 1 min sem mexer, o mapa vira "foto": para de ser desenhado até alguém mexer (ou um dado novo chegar).

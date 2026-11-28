@@ -682,7 +682,7 @@ export function abrirAndar(canvas, { zonas = [], titulo = '', agentes = [], cor 
   ro.disconnect(); new ResizeObserver(() => { medir(); invalidar(); }).observe(canvas);
   function passo(t) {
     if (!vivo) return; requestAnimationFrame(passo);
-    if (document.hidden) return;
+    if (document.hidden || globalThis.vbTransmitindoFora?.()) return;
     const dt = Math.min(.05, (t - ultimo) / 1000); ultimo = t;
     const f = 1 - Math.pow(.001, dt);
     const mexe = Math.abs(quer.giro - giro) > 1e-4 || Math.abs(quer.incl - incl) > 1e-4 || Math.abs(quer.dist - dist) > 1e-3 || alvo.distanceToSquared(quer.alvo) > 1e-6;
