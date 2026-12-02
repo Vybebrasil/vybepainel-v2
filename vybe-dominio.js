@@ -84,12 +84,23 @@ function ordemDoRecorte(a, b) {
   return String(a.id) < String(b.id) ? -1 : 1;
 }
 
-async function buscarMudancas() {
-  const anterior = DOMINIO_ULTIMA_RESPOSTA;
-  // Sem base anterior não há o que remendar: a primeira leitura é inteira.
-  if (!anterior?.gerado_em || !Array.isArray(anterior.itens)) return { dados: await buscarDominio(), mudou: true };
+// Os dois quadros têm a mesma leitura incremental no servidor (/api/conteudos e
+// /api/conteudos?board=demandas). As solicitações eram lidas uma vez e nunca
+// mais: a peça que alguém cadastrava no quadro de Demandas só aparecia nas
+// tarefas de quem faz depois de um F5 (Reriston, 02/12/2026).
+let DEMANDAS_ULTIMA_RESPOSTA = null;
+const LEITURA_DO_QUADRO = {
+  producao: { qs: '', ler: () => DOMINIO_ULTIMA_RESPOSTA, guardar: (d) => { DOMINIO_ULTIMA_RESPOSTA = d; }, inteira: () => buscarDominio() },
+  demandas: { qs: 'board=demandas&', ler: () => DEMANDAS_ULTIMA_RESPOSTA, guardar: (d) => { DEMANDAS_ULTIMA_RESPOSTA = d; }, inteira: () => buscarDemandas() },
+};
 
-  const url = `${CONTEUDOS_API}?desde=${encodeURIComponent(anterior.gerado_em)}`
+async function buscarMudancas(quadro = 'producao') {
+  const L = LEITURA_DO_QUADRO[quadro] || LEITURA_DO_QUADRO.producao;
+  const anterior = L.ler();
+  // Sem base anterior não há o que remendar: a primeira leitura é inteira.
+  if (!anterior?.gerado_em || !Array.isArray(anterior.itens)) return { dados: await L.inteira(), mudou: true };
+
+  const url = `${CONTEUDOS_API}?${L.qs}desde=${encodeURIComponent(anterior.gerado_em)}`
     + `&assinatura=${encodeURIComponent(anterior.assinatura || '')}`;
   const resposta = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
   if (!resposta.ok) throw new Error(`Domínio indisponível (${resposta.status})`);
@@ -98,7 +109,7 @@ async function buscarMudancas() {
   if (!novo?.incremental) {
     if (!Array.isArray(novo?.itens)) throw new Error('Resposta do domínio sem lista de itens.');
     avisarSeVeioIncompleto(novo);
-    DOMINIO_ULTIMA_RESPOSTA = novo;
+    L.guardar(novo);
     return { dados: novo, mudou: true };
   }
 
@@ -106,8 +117,9 @@ async function buscarMudancas() {
   if (!mudadas.size && !novo.ids && novo.assinatura === anterior.assinatura) {
     // Nada mudou. Guarda só o relógio, para a próxima pergunta ser sobre o
     // intervalo certo, e devolve sem mexer em peça nenhuma.
-    DOMINIO_ULTIMA_RESPOSTA = { ...anterior, gerado_em: novo.gerado_em };
-    return { dados: DOMINIO_ULTIMA_RESPOSTA, mudou: false };
+    const mesmo = { ...anterior, gerado_em: novo.gerado_em };
+    L.guardar(mesmo);
+    return { dados: mesmo, mudou: false };
   }
 
   const porId = new Map(anterior.itens.map((i) => [String(i.id), i]));
@@ -122,7 +134,7 @@ async function buscarMudancas() {
     // impede um furo de virar dado errado na tela de todo mundo.
     if ([...ficaram].some((id) => !porId.has(id))) {
       console.warn('Leitura incremental incompleta; relendo o quadro inteiro.');
-      return { dados: await buscarDominio(), mudou: true };
+      return { dados: await L.inteira(), mudou: true };
     }
   }
 
@@ -136,7 +148,7 @@ async function buscarMudancas() {
     total: novo.total_no_recorte,
   };
   if (novo.status) avisarSeVeioIncompleto(novo);
-  DOMINIO_ULTIMA_RESPOSTA = dados;
+  L.guardar(dados);
   return { dados, mudou: true };
 }
 
@@ -344,10 +356,12 @@ async function tentarEscritaDupla(item, corpo) {
 // criaria duas verdades sobre os mesmos números.
 
 async function buscarDemandas() {
-  const resposta = await fetch(`${CONTEUDOS_API}?board=demandas`, { credentials: 'same-origin' });
+  const resposta = await fetch(`${CONTEUDOS_API}?board=demandas`, { credentials: 'same-origin', cache: 'no-store' });
   if (!resposta.ok) throw new Error(`Demandas indisponíveis (${resposta.status})`);
   const dados = await resposta.json();
   if (!dados?.itens) throw new Error('Resposta de demandas sem itens.');
+  // Base da próxima pergunta "o que mudou?" (buscarMudancas('demandas')).
+  DEMANDAS_ULTIMA_RESPOSTA = dados;
   return dados;
 }
 

@@ -31,6 +31,18 @@ function painelDeveConsultar(agora = Date.now()) {
   if (typeof document !== 'undefined' && document.hidden && PAINEL_ESCONDIDO_DESDE && agora - PAINEL_ESCONDIDO_DESDE > PAINEL_PAUSA_ESCONDIDO) return false;
   return agora - PAINEL_ULTIMO_GESTO <= PAINEL_PAUSA_PARADO;
 }
+// ABA À VISTA, PESSOA EM OUTRO PROGRAMA: DEVAGAR, MAS NÃO PARA (02/12/2026).
+// Quem cria trabalha no Photoshop/Premiere com o Vybe OS aberto no outro
+// monitor: olha a lista sem mexer o mouse nela. Com a parada dos 20 minutos, a
+// lista congelava e a peça nova só aparecia com F5 (Reriston). Aba visível e
+// alguém mexeu nas últimas 3 horas: as peças seguem relidas, de minuto em
+// minuto. Aba escondida, ou ninguém há 3 horas (a noite), para como antes.
+const PAINEL_PAUSA_DORMINDO = 3 * 60 * 60 * 1000;
+const OPERATIONAL_MIRROR_IDLE_INTERVAL = 60000;
+function painelConsultaDevagar(agora = Date.now()) {
+  if (typeof document !== 'undefined' && document.hidden) return false;
+  return agora - PAINEL_ULTIMO_GESTO <= PAINEL_PAUSA_DORMINDO;
+}
 function painelMarcarGesto() {
   const estavaParado = !painelDeveConsultar();
   PAINEL_ULTIMO_GESTO = Date.now();
@@ -311,6 +323,8 @@ async function pullOperationalMirror(options = {}) {
       // Atualizações locais não precisam produzir um evento no Monday para
       // aparecer nas outras telas. Confirma diretamente a fonte de autoridade.
       await puxarDominio();
+      // As solicitações vêm na mesma volta; uma falha delas não derruba a das peças.
+      if (typeof puxarDemandas === 'function') await puxarDemandas({ forcar: force }).catch((e) => console.warn('Releitura das solicitações falhou; a lista atual fica.', e?.message || e));
       operationalMirrorFailures = 0;
       operationalMirrorUnavailable = false;
       operationalMirrorNextAttemptAt = 0;
@@ -378,10 +392,12 @@ async function pullOperationalMirror(options = {}) {
 function startOperationalMirrorFeed() {
   if (operationalMirrorTimer) return;
   const schedule = async (force = false) => {
-    // Ninguém olhando: para; "vybe-retomou" (ou a aba visível) recomeça.
-    if (!force && !painelDeveConsultar()) { operationalMirrorTimer = null; return; }
+    // Ninguém olhando: para; "vybe-retomou" (ou a aba visível) recomeça. Aba à
+    // vista sem gesto há 20 min: segue, de minuto em minuto (painelConsultaDevagar).
+    const devagar = !force && !painelDeveConsultar();
+    if (devagar && !painelConsultaDevagar()) { operationalMirrorTimer = null; return; }
     await pullOperationalMirror({ force });
-    const cadence = document.hidden ? OPERATIONAL_MIRROR_HIDDEN_INTERVAL : OPERATIONAL_MIRROR_VISIBLE_INTERVAL;
+    const cadence = document.hidden ? OPERATIONAL_MIRROR_HIDDEN_INTERVAL : devagar ? OPERATIONAL_MIRROR_IDLE_INTERVAL : OPERATIONAL_MIRROR_VISIBLE_INTERVAL;
     operationalMirrorTimer = setTimeout(() => schedule(false), cadence);
   };
   void schedule(false);
