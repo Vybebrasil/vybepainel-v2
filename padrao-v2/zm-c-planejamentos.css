@@ -78,3 +78,33 @@ button.plj2-nome:focus-visible,.plj2-criar:focus-visible,.plj2-dl:focus-visible{
   .plj2-lin.sem > .plj2-criar{grid-column:6}
   .plj2-lin.sem > .plj2-n{display:none}
 }
+/* Documentos do mês e Apagar (Paulo, 02/12/2026). O clipe ao lado do nome: com documento mostra a contagem; sem nenhum,
+   só aparece com o mouse na linha ou com o foco. A linha aberta ganha a faixa "Documentos do mês" embaixo. */
+.plj2-nomecel{display:flex;align-items:center;gap:6px;min-width:0}
+.plj2-clipe{appearance:none;flex:none;display:inline-flex;align-items:center;gap:3px;height:22px;margin:0;padding:0 5px;border:0;border-radius:var(--d3-r-botao);background:none;box-shadow:none;color:var(--d3-rotulo);font:500 var(--d3-fs-mini) var(--vv-texto,Inter,sans-serif);cursor:pointer;opacity:0}
+.plj2-clipe > svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.plj2-clipe.tem{opacity:1;background:var(--d3-veu-forte);color:var(--d3-tinta)}
+.plj2-lin:hover .plj2-clipe,.plj2-lin.aberta .plj2-clipe,.plj2-clipe:focus-visible{opacity:1}
+.plj2-clipe:hover{background:var(--d3-veu-forte);color:var(--d3-tinta)}
+.plj2-clipe:focus-visible{outline:2px solid var(--d3-acao);outline-offset:1px}
+.plj2-docs{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:8px;border-top:1px solid var(--d3-divisa)}
+.plj2-lin.sem + .plj2-det > .plj2-docs{padding-top:0;border-top:0}
+.plj2-docs-rot{margin-right:4px;font:600 var(--d3-fs-apoio) var(--vv-texto,Inter,sans-serif);color:var(--d3-tinta)}
+.plj2-docs-vazio,.plj2-docs-av{font:400 var(--d3-fs-apoio) var(--vv-texto,Inter,sans-serif);color:var(--d3-rotulo)}
+.plj2-doc{display:inline-flex;align-items:center;max-width:280px;height:28px;border-radius:var(--d3-r-botao);box-shadow:inset 0 0 0 1px var(--d3-meta)}
+.plj2-doc > a{display:inline-flex;align-items:center;gap:6px;min-width:0;height:100%;padding:0 4px 0 10px;color:var(--d3-tinta);font:500 var(--d3-fs-apoio) var(--vv-texto,Inter,sans-serif);text-decoration:none}
+.plj2-doc > a > span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.plj2-doc > a:hover > span{text-decoration:underline;text-underline-offset:3px}
+.plj2-doc svg,.plj2-docs .d3m-c-btn > svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.plj2-doc-x{appearance:none;display:grid;place-items:center;width:24px;height:24px;margin:0 2px 0 0;padding:0;border:0;border-radius:var(--d3-r-botao);background:none;box-shadow:none;color:var(--d3-rotulo);cursor:pointer}
+.plj2-doc-x:hover{background:var(--d3-perigo-veu);color:var(--d3-perigo)}
+.plj2-doc-x > svg{width:12px;height:12px}
+.plj2-doc > a:focus-visible,.plj2-doc-x:focus-visible{outline:2px solid var(--d3-acao);outline-offset:1px}
+.plj2-docs .d3m-c-btn{display:inline-flex;align-items:center;gap:4px}
+.plj2-doc-form{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.plj2-doc-form > input{height:28px;box-sizing:border-box;padding:0 10px;border:0;border-radius:var(--d3-r-botao);background:var(--d3-folha);box-shadow:inset 0 0 0 1px var(--d3-meta);color:var(--d3-tinta);font:400 var(--d3-fs-apoio) var(--vv-texto,Inter,sans-serif)}
+.plj2-doc-form > input[type="url"]{width:300px}
+.plj2-doc-form > input[type="text"]{width:170px}
+.plj2-doc-form > input:focus-visible{outline:2px solid var(--d3-acao);outline-offset:0}
+.plj2-det > .plj2-apagar{color:var(--d3-perigo)}
+.plj2-det > .plj2-apagar:hover{background:var(--d3-perigo-veu)}
