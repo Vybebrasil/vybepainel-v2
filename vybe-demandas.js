@@ -683,6 +683,28 @@ async function ensureDemandasForOperationalViews(force=false) {
   } finally { unifiedDemandasLoading=false; }
 }
 
+// AS SOLICITACOES TAMBEM SE ATUALIZAM SOZINHAS.
+//
+// Vai junto da releitura das pecas (pullOperationalMirror, vybe-sync.js), de 30
+// em 30 segundos, e so pergunta "o que mudou?" (buscarMudancas('demandas')):
+// quando nada mudou, a resposta e de poucas centenas de bytes e a tela nem
+// redesenha. So cuida do que ja foi lido uma vez — quem nunca abriu uma tela com
+// solicitacoes nao passa a baixar o quadro por causa disto.
+const DEMANDAS_RELEITURA_MS = 30000;
+let demandasUltimaReleitura = 0;
+async function puxarDemandas({ agora = Date.now(), forcar = false } = {}) {
+  if (fonteDeLeitura() !== 'dominio' || unifiedDemandasLoading || unifiedDemandasState !== 'ready') return false;
+  if (!forcar && agora - demandasUltimaReleitura < DEMANDAS_RELEITURA_MS) return false;
+  demandasUltimaReleitura = agora;
+  const { dados, mudou } = await buscarMudancas('demandas');
+  if (!mudou) return false;
+  DADOS_DEMANDAS = processDemandas(demandasComoItensDoMonday(dados));
+  syncStatusLegendColors('#demanda-status-legend', DADOS_DEMANDAS);
+  renderIntegratedOperationalViews();
+  if (typeof activeBoard !== 'undefined' && activeBoard === 'demandas') renderDemandas();
+  return true;
+}
+
 async function refreshDemandas() {
   const btn = document.getElementById('btn-refresh');
   const icon = document.getElementById('refresh-icon');
