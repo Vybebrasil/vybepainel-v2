@@ -2304,7 +2304,13 @@
     // Fichas, busca e Filtros (agrupa por status) ficam no alto do cartão; a lista é só o que a busca repinta.
     // "Todas" (Paulo, 13/11/2026: "aqui tá parecendo que eu só tenho 1 demanda pra fazer"): o que veicula depois de
     // domingo ou não tem data não cabia em nenhuma ficha e sumia da lista; agora a ficha mostra tudo o que está aberto.
-    const GRUPOS = { hoje: ['Hoje', hojeP, 'Hoje, na ordem', 'Nada para hoje.'], semana: ['Semana', semanaP, 'Semana, na ordem', 'Nada nesta semana.'], todas: ['Todas', naFila, 'Todas, na ordem', 'Nada aberto.'], atrasadas: ['Atrasadas', atrasadasP, 'Atrasadas, da mais antiga', 'Nada atrasado.'], feitas: ['Feitas', feitas, 'Feitas na semana', 'Nada concluído nesta semana.'] };
+    // O Hoje nunca fica vazio (Paulo, 02/12/2026: "não era pra puxar ao menos 5 atividades? puxar as 5 próximas"): com
+    // menos de 5 para hoje, a lista completa com as próximas da fila, na ordem, para adiantar. Fica de fora o que espera
+    // outra pessoa (aprovação, cliente, aguardando). Os números (Para hoje, o filtro Hoje) seguem contando só o de hoje.
+    const HOJE_MINIMO = 5;
+    const adiantarP = hojeP.length >= HOJE_MINIMO ? [] : naFila.filter((x) => !hojeP.includes(x) && !/aprova|aguard|cliente/i.test(String(x.d.status || ''))).slice(0, HOJE_MINIMO - hojeP.length);
+    const hojeComProximas = hojeP.concat(adiantarP);
+    const GRUPOS = { hoje: ['Hoje', hojeP, adiantarP.length ? (hojeP.length ? 'Hoje e as próximas, na ordem' : 'Nada para hoje · as próximas, para adiantar') : 'Hoje, na ordem', 'Nada para hoje.', hojeComProximas], semana: ['Semana', semanaP, 'Semana, na ordem', 'Nada nesta semana.'], todas: ['Todas', naFila, 'Todas, na ordem', 'Nada aberto.'], atrasadas: ['Atrasadas', atrasadasP, 'Atrasadas, da mais antiga', 'Nada atrasado.'], feitas: ['Feitas', feitas, 'Feitas na semana', 'Nada concluído nesta semana.'] };
     if (!GRUPOS[filtroTarefas]) filtroTarefas = 'hoje';
     const termo = buscaTarefas.trim().toLowerCase(), bate = (x) => !termo || `${titulo(x)} ${cliente(x)} ${x.d.status || ''}`.toLowerCase().includes(termo);
     const filtros = `<div class="v2t-filtros d3h-filtros"><span class="v2t-fichas" role="tablist" aria-label="Filtrar a lista">${Object.entries(GRUPOS).map(([k, [rot, l]]) => `<button type="button" role="tab" class="v2t-ficha${k === 'atrasadas' && l.length ? ' r' : ''}" aria-selected="${k === filtroTarefas}" data-hoje-acao="filtro" data-valor="${k}">${rot} <b>${n0(l.length)}</b></button>`).join('')}</span>
@@ -2357,7 +2363,7 @@
           <div class="v2t-det-linha"><p>${esc(feita ? 'Concluída' : motivoNoGuia(x, hoje))}${desatualizada(x) ? ' · prazo desatualizado' : ''}</p>${typeof capRotuloHtml === 'function' ? capRotuloHtml(x.d) : ''}${extras}
             ${feita ? '' : `<button type="button" class="d3h-btn s" onclick="openStatusEditor(event,'${id}')">Passar bastão</button>`}<button type="button" class="d3h-btn s k" data-hoje-acao="peca" data-valor="${id}">Abrir</button></div></div></div></div></div>`; };
     function listaHtml() {
-      const [, base, , vazio] = GRUPOS[filtroTarefas], lista = base.filter(bate), MAX = POR_GRUPO * 3 + 2;
+      const [, base0, , vazio, mostrar] = GRUPOS[filtroTarefas], base = mostrar || base0, lista = base.filter(bate), MAX = POR_GRUPO * 3 + 2;
       const cabe = listaInteira || termo ? lista : lista.slice(0, MAX), resto = lista.length - cabe.length;
       // O grupo (Agora, Depois, Em seguida, Feita) aparece só na primeira linha dele.
       let ultQ = ''; const lin = (x) => { const q = x.sit === 'concluida' ? 'Feita' : qDa(x)[0], rep = q === ultQ; ultQ = q; return linha(x, rep); };
@@ -2368,7 +2374,7 @@
         corpo = [...g.entries()].sort((a, b) => rankStatus(a[0]) - rankStatus(b[0])).map(([st, l]) => { ultQ = ''; return `<div class="v2t-grupo com-cor" style="--st:${esc(corStatus(l[0].d, l[0].sit))}"><span>${esc(st)}</span><b>${l.length}</b></div>${l.map(lin).join('')}`; }).join('');
       } else { const grupoDe = (x) => (x.sit === 'concluida' ? 'Feitas' : x.sit === 'atrasada' && !desatualizada(x) ? 'Atrasadas' : ehDoDia(x, hoje) ? 'Hoje' : ehDoDia(x, somar(hoje, 1)) ? 'Amanhã' : 'Depois');
         let ant = ''; corpo = cabe.map((x) => { const g = grupoDe(x), cab = g !== ant ? `<div class="d3h-grupo-cel"><span>${g}</span><b>${n0(cabe.filter((y) => grupoDe(y) === g).length)}</b></div>` : ''; ant = g; if (cab) ultQ = ''; return cab + lin(x); }).join(''); }
-      const naSemana = semanaP.length - hojeP.length;
+      const naSemana = semanaP.filter((x) => !hojeComProximas.includes(x)).length;
       const pe = [resto > 0 ? `+ ${n0(resto)} · <button type="button" class="d3h-link" data-hoje-acao="lista-inteira">mostrar</button>` : filtroTarefas === 'hoje' && naSemana > 0 ? `+ ${n0(naSemana)} na semana · <button type="button" class="d3h-link" data-hoje-acao="filtro" data-valor="semana">mostrar</button>` : '',
         '<button type="button" class="d3h-link" data-hoje-acao="demandas">todas as demandas</button>'].filter(Boolean).join(' · ');
       return `<div class="v2-lista d3h-lista" aria-label="Minha fila">${corpo}<p class="d3h-lista-pe">${pe}</p></div>`;
@@ -2435,7 +2441,7 @@
         <div class="v2-mais"><div><div class="v2t-det d3m-a-mt-det">${etapasHtml(x.d)}
           <div class="v2t-det-linha"><p>${esc(feita ? 'Concluída' : motivoNoGuia(x, hoje))}${desatualizada(x) ? ' · prazo desatualizado' : ''}</p>${typeof capRotuloHtml === 'function' ? capRotuloHtml(x.d) : ''}${extras}
             ${feita ? '' : `<button type="button" class="d3h-btn s" data-hoje-acao="concluir" data-valor="${id}" aria-label="Marcar pronta: ${esc(titulo(x))}">Marcar pronta</button><button type="button" class="d3h-btn s" onclick="openStatusEditor(event,'${id}')">Passar bastão</button>`}<button type="button" class="d3h-btn s k" data-hoje-acao="peca" data-valor="${id}">Abrir a peça</button></div></div></div></div></div>`; };
-      const [, baseV2, , vazioV2] = GRUPOS[filtroTarefas], listaV2 = (filtroTarefas === 'feitas' ? baseV2 : naOrdem(baseV2)).filter(bate);
+      const [, baseV20, , vazioV2, mostrarV2] = GRUPOS[filtroTarefas], baseV2 = mostrarV2 || baseV20, listaV2 = (filtroTarefas === 'feitas' ? baseV2 : naOrdem(baseV2)).filter(bate);
       let corpoV2;
       if (!listaV2.length) corpoV2 = `<p class="d3v-estado"><b>${termo ? 'Nada com esse texto neste filtro.' : vazioV2}</b>${termo ? '' : filtroTarefas === 'hoje' && semanaP.length ? 'O que vem na semana está em Semana.' : 'Quando uma peça entrar na sua fila, ela aparece aqui na ordem do dia.'}</p>`;
       else if (hojeVerTodas && filtroTarefas !== 'feitas') {
