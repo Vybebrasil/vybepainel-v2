@@ -383,7 +383,7 @@ export async function mudarEstadoInterno(sql, pessoa, { id, estado }) {
   if (!p) throw erro('Planejamento não encontrado.', 404);
   await exigirEditor(tx, pessoa, p.cliente_id);
   if (estado === 'cadastrado' && p.estado !== 'aprovado') throw erro('Só se marca como cadastrado depois que o cliente aprovar.', 409);
-  const [n] = await tx`UPDATE vybe_planejamentos SET estado=${estado},link_hash=CASE WHEN ${estado}='revisar' THEN NULL ELSE link_hash END,atualizado_em=now() WHERE id=${id} RETURNING *`;
+  const [n] = await tx`UPDATE vybe_planejamentos SET estado=${estado},link_hash=CASE WHEN ${estado} IN ('revisar','arquivado') THEN NULL ELSE link_hash END,atualizado_em=now() WHERE id=${id} RETURNING *`;
   await registrar(tx, id, estado === 'revisar' ? 'editado' : estado, { autor: pessoa.id, versao: n.versao, texto: estado === 'revisar' ? 'Reaberto para revisão.' : null });
   return publico(n);
  });

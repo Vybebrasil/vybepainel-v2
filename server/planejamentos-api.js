@@ -5,12 +5,13 @@
 //   area=agentes        conector MCP dos agentes de conteúdo (chave própria)
 import { timingSafeEqual } from 'node:crypto';
 import * as P from './planejamentos.js';
+import { documentosDoMes, adicionarLink, adicionarArquivo, tirarDocumento } from './planejamento-documentos.js';
 import { gradeDoPortal, responderGradeDoPortal, imagemDaGradeDoPortal } from './grade-do-cliente.js';
 import { documentoHtml, nomeDoMes, pecasComRevisao } from './planejamento-documento.js';
 import { enviarEmail, emailConfigurado } from './email.js';
 import { FERRAMENTAS as FERRAMENTAS_ECOSSISTEMA, executarFerramenta as executarNoEcossistema } from './mcp-ecossistema.js';
 import { FORMATO_DO_PLANEJAMENTO, FERRAMENTA_FORMATO, FERRAMENTA_PUBLICAR, publicarPlanejamento } from './planejamento-conector.js';
-import { pastaDePlanejamento, salvarDocumentoEPdf, logosNoDrive, logoNaPastaDoCliente, baixarDoDrive } from '../vybe_drive.js';
+import { pastaDePlanejamento, salvarDocumentoEPdf, logosNoDrive, logoNaPastaDoCliente, baixarDoDrive, enviarParaDrive } from '../vybe_drive.js';
 
 const corpoDe = (req) => (req.body && typeof req.body === 'object' ? req.body : (() => { try { return JSON.parse(req.body || '{}'); } catch { return {}; } })());
 const base = (req) => process.env.PAINEL_URL || `https://${req.headers?.host || 'vybepainel-v2.vercel.app'}`;
@@ -34,6 +35,8 @@ export async function areaPlanejamentos(req, res, quem, sql) {
     catch (e) { return res.status(200).json({ ok: true, logos: [], aviso: 'Não deu para procurar no Drive: ' + e.message }); }
    }
    if (acao === 'operacao') return res.status(200).json({ ok: true, postos: await P.postosDaOperacao(sql, pessoa) });
+   // Documentos do mês de cada cliente (server/planejamento-documentos.js): link ou arquivo que a equipe junta para o mês.
+   if (acao === 'documentos') return res.status(200).json({ ok: true, ...(await documentosDoMes(sql, { mes: req.query.mes })) });
    if (acao === 'previa') {
     const p = await P.detalhePlanejamento(sql, pessoa, String(req.query.id || ''));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -61,6 +64,9 @@ export async function areaPlanejamentos(req, res, quem, sql) {
    }
    return res.status(200).json({ ok: true, planejamento: p, avisos });
   }
+  if (acao === 'documento_link') return res.status(200).json({ ok: true, documento: await adicionarLink(sql, pessoa, b) });
+  if (acao === 'documento_arquivo') return res.status(200).json({ ok: true, documento: await adicionarArquivo(sql, pessoa, b, async ({ nome, mime, conteudo, cliente, mes }) => enviarParaDrive({ nome, mime, conteudo, pastaId: await pastaDePlanejamento({ cliente, mes }) })) });
+  if (acao === 'documento_tirar') return res.status(200).json({ ok: true, ...(await tirarDocumento(sql, pessoa, b)) });
   if (acao === 'estado') return res.status(200).json({ ok: true, planejamento: await P.mudarEstadoInterno(sql, pessoa, b) });
   if (acao === 'cadastrar') return res.status(200).json({ ok: true, ...(await P.cadastrarPecas(sql, quem, b)) });
   // Demandas já cadastradas que nasceram sem telas, objetivo e linha (até 09/11/2026): completa sem pisar em edição do time.

@@ -30,7 +30,10 @@
   const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const MAX_LINHAS = 6;
   const CERTO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
-  let estado = { postos: [], filtro: 'todos', mes: '', busca: '', situacao: '', filtros: false, todos: false, aberta: null, carregando: false, erro: '' };
+  let estado = { postos: [], filtro: 'todos', mes: '', busca: '', situacao: '', filtros: false, todos: false, aberta: null, carregando: false, erro: '',
+    // Documentos do mês (server/planejamento-documentos.js): { cliente_id: [doc] } do mês à mostra; docForm = cliente com o
+    // campo de link aberto (docRasc guarda o que já foi digitado, a lista se redesenha por trás); enviando = cliente: nome.
+    docs: {}, docsMes: '', docsErro: '', docForm: '', docRasc: { url: '', nome: '' }, enviando: {} };
   let janela = null;
 
   function criarJanela() {
@@ -46,17 +49,34 @@
       if (!b) { const l = ev.target.closest('[data-plj-linha]'); if (l && !ev.target.closest('a,input,summary')) { estado.aberta = l.getAttribute('aria-expanded') === 'true' ? '' : l.dataset.pljLinha; pintarLista(); } return; }
       if (b.dataset.pljFechar !== undefined) return fechar();
       if (b.dataset.pljFiltro) { estado.filtro = b.dataset.pljFiltro; estado.todos = false; return pintar(); }
-      if (b.dataset.pljMes) { estado.mes = b.dataset.pljMes; estado.aberta = null; return pintar(); }
+      if (b.dataset.pljMes) { estado.mes = b.dataset.pljMes; estado.aberta = null; estado.docForm = ''; pintar(); return carregarDocs(); }
       if (b.dataset.pljSituacao !== undefined) { estado.situacao = b.dataset.pljSituacao; return pintar(); }
       if (b.dataset.pljFiltros !== undefined) { estado.filtros = !estado.filtros; if (!estado.filtros) estado.situacao = ''; return pintar(); }
       if (b.dataset.pljMostrar !== undefined) { estado.todos = !estado.todos; return pintarLista(); }
       if (b.dataset.pljCriar !== undefined) { estado.aberta = estado.aberta === 'sem' ? '' : 'sem'; return pintarLista(); }
       if (b.dataset.pljAbrir) { if (typeof window.abrirPlanejamento === 'function') window.abrirPlanejamento(b.dataset.pljAbrir, b.dataset.pljAba || 'documento'); return; }
       if (b.dataset.pljNovo) { b.closest('details')?.removeAttribute('open'); if (typeof window.novoPlanejamento === 'function') window.novoPlanejamento(b.dataset.pljNovo, b.dataset.pljNome || ''); return; }
+      if (b.dataset.pljDocs) { estado.aberta = String(estado.aberta || '') === b.dataset.pljDocs ? '' : b.dataset.pljDocs; return pintarLista(); }
+      if (b.dataset.pljDocLink) { estado.docForm = b.dataset.pljDocLink; estado.docRasc = { url: '', nome: '' }; pintarLista(); janela.querySelector('[data-plj-doc-url]')?.focus(); return; }
+      if (b.dataset.pljDocCancelar !== undefined) { estado.docForm = ''; return pintarLista(); }
+      if (b.dataset.pljDocSalvar) return salvarLink(b.dataset.pljDocSalvar);
+      if (b.dataset.pljDocArquivo) return escolherArquivo(b.dataset.pljDocArquivo);
+      if (b.dataset.pljDocTirar) return tirarDoc(b.dataset.pljDocTirar, b.dataset.pljDocNome || 'documento');
+      if (b.dataset.pljApagar) return apagarPlanejamento(b.dataset.pljApagar, b.dataset.pljCliente || '');
       if (b.dataset.pljRecarregar !== undefined) carregar();
     });
     // A busca refaz só o cartão da lista: o campo fica onde está e o cursor não pula.
-    janela.addEventListener('input', (ev) => { if (ev.target.matches?.('[data-plj-busca]')) { estado.busca = ev.target.value; pintarLista(); } });
+    janela.addEventListener('input', (ev) => {
+      if (ev.target.matches?.('[data-plj-busca]')) { estado.busca = ev.target.value; pintarLista(); }
+      if (ev.target.matches?.('[data-plj-doc-url]')) estado.docRasc.url = ev.target.value;
+      if (ev.target.matches?.('[data-plj-doc-nome]')) estado.docRasc.nome = ev.target.value;
+    });
+    // Enter no campo do link guarda; Esc fecha só o campo.
+    janela.addEventListener('keydown', (ev) => {
+      if (!ev.target.matches?.('[data-plj-doc-url],[data-plj-doc-nome]')) return;
+      if (ev.key === 'Enter') { ev.preventDefault(); salvarLink(estado.docForm); }
+      if (ev.key === 'Escape') { ev.preventDefault(); estado.docForm = ''; pintarLista(); }
+    });
     // O planejamento aberto por cima (#workflow-modal, que não ganha a classe "open") fecha primeiro com o próprio Esc.
     document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !ev.defaultPrevented && janela && !janela.hidden && !document.querySelector('#workflow-modal, #cli-pergunta, #vb-apagar')) fechar(); });
   }
@@ -209,7 +229,9 @@
   // de antes (pintar), até a prancha do celular.
   const v2 = () => typeof window.matchMedia === 'function' && !window.matchMedia('(max-width: 700px)').matches;
   const IC2 = { mais: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', lupa: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>',
-    seta: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>', pontos: '<svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3" d="M6 12h.01M12 12h.01M18 12h.01"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
+    seta: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>', pontos: '<svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3" d="M6 12h.01M12 12h.01M18 12h.01"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    clipe: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5 12.4 19a5 5 0 0 1-7.1-7.1l8-8a3.3 3.3 0 0 1 4.7 4.7l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>' };
   // Onde o planejamento está: o nome, a cor do ponto e quantos passos da trilha (de 5) já foram.
   const ONDE = { rascunho: ['Escrito', 'var(--d3-meta)', 0, ''], revisar: ['Para revisar', 'var(--d3-acao)', 1, 'a'], enviado: ['Com o cliente', 'var(--d3-agente)', 2, 'b'],
     ajustes: ['Ajustes pedidos', 'var(--d3-perigo)', 3, 'r'], aprovado: ['Aprovado', 'var(--d3-pronto)', 4, 'g'], cadastrado: ['Peças cadastradas', 'var(--d3-pronto)', 4, 'g'] };
@@ -224,15 +246,113 @@
     const r = pl.revisao || {}, n = Number(r.total) || 0, ok = Number(r.head_ok) || 0, edita = !['aprovado', 'cadastrado'].includes(pl.estado);
     const head = `${p.meu ? '<span class="plj2-meu" title="Você é head deste cliente">você</span>' : ''}${n ? `<span title="${ok} de ${n} peças com o OK do head">${ok}/${n}</span>${ok === n ? `<span class="plj2-ok" aria-hidden="true">${CERTO}</span>` : ''}` : ''}`;
     const lin = `<div class="plj2-lin${aberta ? ' aberta' : ''}" data-plj-linha="${esc(pl.id)}" aria-expanded="${aberta}" title="Abrir as etapas no lugar">${grupo}${foto2(p.cliente)}
-      <button type="button" class="plj2-nome" data-plj-abrir="${esc(pl.id)}" title="Abrir o planejamento de ${esc(p.cliente)}">${esc(p.cliente)}</button>
+      <span class="plj2-nomecel"><button type="button" class="plj2-nome" data-plj-abrir="${esc(pl.id)}" title="Abrir o planejamento de ${esc(p.cliente)}">${esc(p.cliente)}</button>${chipDocs(p, String(pl.id))}</span>
       <span class="plj2-ver">${esc(MES[Number(String(pl.mes || '').slice(5, 7)) - 1] || '')} · v${esc(pl.versao || 1)}</span>${trilha2(pl)}
       <span class="d3v-st" style="--st:${cor}"><i aria-hidden="true"></i>${esc(nome)}</span><span class="plj2-n">${r.total == null ? '' : plural(n, 'peça', 'peças')}</span><span class="plj2-head">${head}</span></div>`;
     if (!aberta) return lin;
     return `${lin}<div class="plj2-det"><span class="plj2-etapas">${etapasHtml(pl)}</span>${avisosHtml(p)}<span class="plj2-vao"></span>
-      <button type="button" class="d3m-c-btn c" data-plj-abrir="${esc(pl.id)}" data-plj-aba="historico">Histórico</button>${edita ? `<button type="button" class="d3m-c-btn c" data-plj-abrir="${esc(pl.id)}" data-plj-aba="editar">Editar e revisar</button>` : ''}<button type="button" class="d3m-c-btn c k" data-plj-abrir="${esc(pl.id)}">Abrir como documento</button></div>`;
+      <button type="button" class="d3m-c-btn c plj2-apagar" data-plj-apagar="${esc(pl.id)}" data-plj-cliente="${esc(p.cliente)}">Apagar planejamento</button>
+      <button type="button" class="d3m-c-btn c" data-plj-abrir="${esc(pl.id)}" data-plj-aba="historico">Histórico</button>${edita ? `<button type="button" class="d3m-c-btn c" data-plj-abrir="${esc(pl.id)}" data-plj-aba="editar">Editar e revisar</button>` : ''}<button type="button" class="d3m-c-btn c k" data-plj-abrir="${esc(pl.id)}">Abrir como documento</button>${docsHtml(p)}</div>`;
   }
-  const linhaSem2 = (p, grupo, mes) => `<div class="plj2-lin sem">${grupo}${foto2(p.cliente)}<span class="plj2-nome">${esc(p.cliente)}</span><span class="plj2-ver">${esc(MES[Number(String(mes || '').slice(5, 7)) - 1] || '')}</span>${trilha2(null)}
-      <span class="plj2-semtxt">sem planejamento</span><span class="plj2-n"></span><button type="button" class="plj2-criar" data-plj-novo="${esc(p.cliente_id)}" data-plj-nome="${esc(p.cliente)}" ${rotuloNovo(p)}>Criar</button></div>`;
+  const linhaSem2 = (p, grupo, mes) => { const k = `c${p.cliente_id}`, aberta = String(estado.aberta || '') === k;
+    return `<div class="plj2-lin sem${aberta ? ' aberta' : ''}">${grupo}${foto2(p.cliente)}<span class="plj2-nomecel"><span class="plj2-nome">${esc(p.cliente)}</span>${chipDocs(p, k)}</span><span class="plj2-ver">${esc(MES[Number(String(mes || '').slice(5, 7)) - 1] || '')}</span>${trilha2(null)}
+      <span class="plj2-semtxt">sem planejamento</span><span class="plj2-n"></span><button type="button" class="plj2-criar" data-plj-novo="${esc(p.cliente_id)}" data-plj-nome="${esc(p.cliente)}" ${rotuloNovo(p)}>Criar</button></div>${aberta ? `<div class="plj2-det">${docsHtml(p)}</div>` : ''}`; };
+  // ─── Documentos do mês e apagar o planejamento (Paulo, 02/12/2026) ─────────────────────────
+  // O clipe ao lado do nome diz quantos documentos o cliente tem no mês e abre a linha com eles; sem nenhum, aparece
+  // só ao passar o mouse (ou com o foco), para a folha não encher de ícone vazio.
+  const docsDe = (p) => estado.docs[String(p.cliente_id)] || [];
+  function chipDocs(p, chave) {
+    const n = docsDe(p).length, aberta = String(estado.aberta || '') === chave;
+    return `<button type="button" class="plj2-clipe${n ? ' tem' : ''}" data-plj-docs="${esc(chave)}" aria-expanded="${aberta}" title="${n ? `${plural(n, 'documento', 'documentos')} do mês` : 'Juntar documentos do mês'}" aria-label="${esc(`Documentos do mês de ${p.cliente}${n ? `: ${n}` : ''}`)}">${IC2.clipe}${n ? `<b>${n}</b>` : ''}</button>`;
+  }
+  function docsHtml(p) {
+    const cid = String(p.cliente_id), lista = docsDe(p), mes = mesNome(estado.mes);
+    const itens = lista.map((d) => `<span class="plj2-doc"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer" title="${esc(d.nome)}${d.autor ? ` · por ${esc(d.autor)}` : ''}${d.tipo === 'arquivo' ? ' · no Drive' : ''}">${IC2.doc}<span>${esc(d.nome)}</span></a><button type="button" class="plj2-doc-x" data-plj-doc-tirar="${esc(d.id)}" data-plj-doc-nome="${esc(d.nome)}" aria-label="${esc(`Tirar ${d.nome} da lista`)}" title="Tirar da lista (o arquivo no Drive fica)">${IC2.x}</button></span>`).join('');
+    const indo = estado.enviando[cid] ? `<span class="plj2-docs-av" role="status">Enviando ${esc(estado.enviando[cid])}…</span>` : '';
+    const form = estado.docForm === cid
+      ? `<span class="plj2-doc-form"><input type="url" data-plj-doc-url placeholder="Cole o link (Google Docs, Drive, Notion…)" aria-label="Link do documento" value="${esc(estado.docRasc.url)}"><input type="text" data-plj-doc-nome placeholder="Nome (opcional)" aria-label="Nome do documento" maxlength="160" value="${esc(estado.docRasc.nome)}"><button type="button" class="d3m-c-btn c k" data-plj-doc-salvar="${esc(cid)}">Guardar</button><button type="button" class="d3m-c-btn c" data-plj-doc-cancelar>Cancelar</button></span>`
+      : `<button type="button" class="d3m-c-btn c" data-plj-doc-link="${esc(cid)}">${IC2.mais}Link</button><button type="button" class="d3m-c-btn c" data-plj-doc-arquivo="${esc(cid)}" title="PDF, Word, Excel, PowerPoint ou imagem até 3 MB; vai para a pasta de planejamentos do cliente no Drive">${IC2.mais}Arquivo</button>`;
+    const vazio = !lista.length && !indo ? `<span class="plj2-docs-vazio">${estado.docsErro ? esc(estado.docsErro) : `Nada guardado para ${esc(mes || 'o mês')}. Doc de conteúdos, roteiros, briefing do cliente…`}</span>` : '';
+    return `<div class="plj2-docs" role="group" aria-label="${esc(`Documentos de ${p.cliente}${mes ? ` em ${mes}` : ''}`)}"><span class="plj2-docs-rot">Documentos do mês</span>${itens}${vazio}${indo}${form}</div>`;
+  }
+  const aviso = (t, tipo = 'info') => { if (typeof window.showToast === 'function') window.showToast(t, tipo, tipo === 'err' ? 9000 : 5000); else console.info(t); };
+  async function postar(acao, corpo) {
+    const r = await fetch(`/api/painel?area=planejamentos&acao=${acao}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, ...corpo }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d?.ok === false) throw new Error(d?.error || `o painel não respondeu (${r.status})`);
+    return d;
+  }
+  async function carregarDocs({ forcar = false } = {}) {
+    const mes = estado.mes;
+    if (!mes || (!forcar && estado.docsMes === mes)) return;
+    try {
+      const r = await fetch(`/api/painel?area=planejamentos&acao=documentos&mes=${encodeURIComponent(mes)}`, { credentials: 'same-origin', cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d?.error || 'o painel não respondeu');
+      if (estado.mes !== mes) return; // trocou de mês enquanto isso
+      estado.docs = d.documentos || {}; estado.docsMes = mes; estado.docsErro = '';
+    } catch (e) { if (estado.mes === mes) { estado.docs = {}; estado.docsMes = ''; estado.docsErro = `Não deu para buscar os documentos: ${e.message}`; } }
+    pintarLista();
+  }
+  const guardarNaLista = (doc) => { (estado.docs[doc.cliente_id] ||= []).push(doc); };
+  async function salvarLink(cid) {
+    const url = String(estado.docRasc.url || '').trim();
+    if (!url) { aviso('Cole o link do documento.', 'err'); janela.querySelector('[data-plj-doc-url]')?.focus(); return; }
+    try {
+      const { documento } = await postar('documento_link', { cliente_id: cid, mes: estado.mes, url, nome: estado.docRasc.nome });
+      guardarNaLista(documento); estado.docForm = ''; estado.docRasc = { url: '', nome: '' };
+      aviso(`✓ ${documento.nome} guardado no mês`, 'ok');
+    } catch (e) { aviso(`Não foi possível guardar o link: ${e.message}`, 'err'); }
+    pintarLista();
+  }
+  const LIMITE_DOC = 3 * 1024 * 1024;
+  function escolherArquivo(cid) {
+    const input = document.createElement('input');
+    input.type = 'file'; input.multiple = true; input.hidden = true;
+    input.accept = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,image/png,image/jpeg,image/webp';
+    input.onchange = () => { enviarArquivos(cid, [...(input.files || [])]); input.remove(); };
+    document.body.appendChild(input); input.click();
+  }
+  const lerBase64 = (file) => new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => falha(new Error('não deu para ler o arquivo')); r.readAsDataURL(file); });
+  async function enviarArquivos(cid, arquivos) {
+    if (!arquivos.length || estado.enviando[cid]) return;
+    const falhas = [];
+    for (const f of arquivos) {
+      if (f.size > LIMITE_DOC) { falhas.push(`${f.name}: acima de 3 MB. Suba no Drive e cole o link.`); continue; }
+      estado.enviando[cid] = f.name; pintarLista();
+      try {
+        const { documento } = await postar('documento_arquivo', { cliente_id: cid, mes: estado.mes, nome: f.name, mime: f.type, conteudo: await lerBase64(f) });
+        guardarNaLista(documento); aviso(`✓ ${f.name} guardado na pasta do cliente no Drive`, 'ok');
+      } catch (e) { falhas.push(`${f.name}: ${e.message}`); }
+    }
+    delete estado.enviando[cid]; pintarLista();
+    if (falhas.length) aviso(`Não foi possível enviar: ${falhas.join(' · ')}`, 'err');
+  }
+  async function tirarDoc(id, nome) {
+    try {
+      await postar('documento_tirar', { id });
+      for (const k of Object.keys(estado.docs)) estado.docs[k] = estado.docs[k].filter((d) => String(d.id) !== String(id));
+      aviso(`${nome} saiu da lista do mês. O arquivo no Drive continua lá.`, 'ok');
+    } catch (e) { aviso(`Não foi possível tirar: ${e.message}`, 'err'); }
+    pintarLista();
+  }
+  // Apagar = arquivar (o banco guarda e o histórico fica): some da lista, o link do cliente deixa de valer e o mês fica
+  // livre para um planejamento novo. As peças já cadastradas e os documentos do mês continuam.
+  async function apagarPlanejamento(id, cliente) {
+    const p = estado.postos.find((x) => String(x.planejamento?.id) === String(id)), pl = p?.planejamento || {};
+    const mes = mesNome(pl.mes || estado.mes);
+    const extra = { enviado: ' O link que o cliente recebeu deixa de abrir.', ajustes: ' O link que o cliente recebeu deixa de abrir.', aprovado: ' O cliente já aprovou este planejamento.', cadastrado: ' As peças já cadastradas continuam na Produção.' }[pl.estado] || '';
+    const ok = typeof window.vbConfirmarApagar === 'function'
+      ? await window.vbConfirmarApagar({ titulo: `Apagar o planejamento de ${cliente}${mes ? ` de ${mes}` : ''}?`, texto: `Ele sai da lista e o mês fica livre para começar outro.${extra} Os documentos do mês ficam.`, rotulo: 'Apagar planejamento' })
+      : window.confirm(`Apagar o planejamento de ${cliente}?`);
+    if (!ok) return;
+    try {
+      await postar('estado', { id, estado: 'arquivado' });
+      aviso(`Planejamento de ${cliente} apagado.`, 'ok');
+      if (String(estado.aberta || '') === String(id)) estado.aberta = '';
+      await carregar({ quieto: true });
+    } catch (e) { aviso(`Não foi possível apagar: ${e.message}`, 'err'); }
+  }
   function lista2Html({ todos }) {
     if (estado.carregando) return '<p class="d3v-estado" role="status"><b>Buscando os planejamentos</b></p>';
     if (estado.erro) return `<p class="d3v-estado erro" role="alert"><b>Não foi possível buscar</b>${esc(estado.erro)}<button type="button" class="d3v-btn sec" data-plj-recarregar>Tentar de novo</button></p>`;
@@ -318,6 +438,7 @@
       estado.postos = soAtivos(Array.isArray(d.postos) ? d.postos : []);
     } catch (e) { estado.erro = e.message; }
     estado.carregando = false; pintar();
+    carregarDocs({ forcar: !quieto });
   }
 
   globalThis.vbCacheLocal?.aoMudar?.('planejamentos:operacao', () => { if (janela && !janela.hidden) carregar({ quieto: true }); });
