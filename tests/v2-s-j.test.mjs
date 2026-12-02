@@ -115,7 +115,7 @@ test('Rolagem: redesenhar a folha devolve a rolagem e o foco da caixa no mesmo g
 });
 
 test('Formato: fora da tabela por padrão, volta por "Colunas" e fica guardado; o filtro Formato continua', () => {
-  assert.match(gestor, /let pv2GruposComId = false, pv2GruposComFormato = false;/);
+  assert.match(gestor, /let pv2GruposComId = false, pv2GruposComFormato = false[,;]/);
   assert.ok(gestor.includes('pv2GruposComFormato = salvo.comFormato === true;'));
   assert.ok(gestor.includes('...(pv2GruposComFormato ? { comFormato: true } : {})'));
   assert.ok(gestor.includes("op('formato', 'Formato', pv2GruposComFormato)"), 'opção no menu Colunas');

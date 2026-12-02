@@ -165,7 +165,7 @@ test('Ordem: texto em pt-BR sem acento nem maiúscula; Status e Captação segue
 test('Captação: coluna própria ao lado do Status, à mostra por padrão, com pílula e menu só dela; "Colunas" esconde', () => {
   const pv2 = trecho(gestor, 'function pv2GruposHtml(', '\n}\n'), linha = trecho(gestor, 'function pv2GrupoLinha(', '\n}\n');
   assert.match(pv2, /cap = pv2GruposCaptacao && quadro === 'producao'/, 'nas solicitações a coluna não aparece');
-  assert.ok(pv2.includes("th('status', 'Status') + (cap ? th('captacao', 'Captação') : '') + th('prazo_iso', 'Prazo')"), 'Captação logo depois do Status');
+  assert.match(pv2, /th\('status', 'Status'\) \+ \(cap \? th\('captacao', 'Captação'\) : ''\) \+ \(arq \? '<th class="s-f-c-arquivo"[^']*>Arquivo<\/th>' : ''\) \+ th\('prazo_iso', 'Prazo'\)/, 'Captação logo depois do Status, e o Arquivo entre ela e o Prazo');
   assert.ok(!pv2.includes("extras ? th('captacao'"), 'não fica mais entre as colunas escondidas');
   const iSt = linha.indexOf('pv2StatusBotao(item)'), iCap = linha.indexOf("${pillEditavel(item, 'captacao')}"), iPrazo = linha.indexOf("data('prazo'");
   assert.ok(iSt > 0 && iSt < iCap && iCap < iPrazo, 'a célula da Captação fica entre Status e Prazo');

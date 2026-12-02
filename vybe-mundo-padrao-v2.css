@@ -11775,6 +11775,7 @@ body.mundo[data-pv2-vista="grupos"] #ops-selection-summary[data-s-f-chips]{displ
 #grupos-board.d3m-a-v2 .d3m-a-g-tab.s-f-cols:not(.larga) th.s-f-c-formato{width:78px}
 #grupos-board.d3m-a-v2 .d3m-a-g-tab.s-f-cols:not(.larga) th.s-f-c-status{width:142px}
 #grupos-board.d3m-a-v2 .d3m-a-g-tab.s-f-cols:not(.larga) th.s-f-c-captacao{width:156px}
+#grupos-board.d3m-a-v2 .d3m-a-g-tab.s-f-cols:not(.larga) th.s-f-c-arquivo{width:76px}
 #grupos-board.d3m-a-v2 .d3m-a-g-tab.s-f-cols:not(.larga) th.s-f-c-prazo_iso{width:62px}
 #grupos-board.d3m-a-v2 .d3m-a-g-tab.s-f-cols:not(.larga) th.s-f-c-veiculacao_iso{width:94px}
 #grupos-board.d3m-a-v2 .d3m-a-g-tab.s-f-cols:not(.larga) th.s-f-c-responsavel{width:74px}
@@ -15360,6 +15361,19 @@ body.mundo.mundo-modulo[data-modo="gestor"]:is([data-pv2-vista="mes"],[data-pv2-
 /* Com peças marcadas, a barra de lote (#lote-deck, fixa acima da barra de baixo) fica numa faixa reservada no pé da
    folha: o rodapé e a última linha sobem e nada fica coberto. */
 #grupos-board.d3m-a-v2 .d3m-a-gr.tem-lote{box-sizing:border-box;padding-bottom:58px}
+/* Arquivo na tabela (Paulo, 02/12/2026): a miniatura do que a peça tem e o + para subir mais; arrastar o arquivo para a
+   célula também envia. Tudo pelos tokens, certo nos três temas. */
+#grupos-board.d3m-a-v2 .d3m-a-g-tab td.s-f-arq{white-space:nowrap}
+#grupos-board.d3m-a-v2 .d3m-a-g-tab td.s-f-arq > *{vertical-align:middle}
+#grupos-board.d3m-a-v2 .d3m-a-g-tab td.s-f-arq.arrastando{background:var(--d3-veu-forte);box-shadow:inset 0 0 0 2px var(--d3-tinta)}
+#grupos-board.d3m-a-v2 .s-f-arq-ver{appearance:none;position:relative;display:inline-grid;place-items:center;width:30px;height:30px;margin:0 4px 0 0;padding:0;border:1px solid var(--d3-veu-forte);border-radius:6px;background:var(--d3-veu);color:var(--d3-tinta);font:600 var(--d3-fs-apoio) var(--vv-texto,Inter,sans-serif);overflow:hidden;cursor:pointer}
+#grupos-board.d3m-a-v2 .s-f-arq-ver > img{width:100%;height:100%;object-fit:cover;display:block}
+#grupos-board.d3m-a-v2 .s-f-arq-ver > i{position:absolute;right:1px;bottom:1px;min-width:12px;padding:0 3px;border-radius:4px;background:var(--d3-tinta);color:var(--d3-contra);font:600 9px/12px var(--vv-texto,Inter,sans-serif);font-style:normal;text-align:center}
+#grupos-board.d3m-a-v2 .s-f-arq-ver:hover{border-color:var(--d3-tinta)}
+#grupos-board.d3m-a-v2 .s-f-arq-mais{appearance:none;display:inline-grid;place-items:center;width:26px;height:26px;margin:0;padding:0;border:1px dashed var(--d3-rotulo);border-radius:6px;background:none;color:var(--d3-rotulo);font:500 16px/1 var(--vv-texto,Inter,sans-serif);cursor:pointer}
+#grupos-board.d3m-a-v2 .s-f-arq-mais:hover{border-style:solid;border-color:var(--d3-tinta);color:var(--d3-tinta);background:var(--d3-veu)}
+#grupos-board.d3m-a-v2 :is(.s-f-arq-ver,.s-f-arq-mais):focus-visible{outline:2px solid var(--d3-tinta);outline-offset:1px}
+#grupos-board.d3m-a-v2 .s-f-arq-env{display:inline-block;min-width:26px;color:var(--d3-rotulo);font:500 var(--d3-fs-apoio) var(--vv-texto,Inter,sans-serif);font-variant-numeric:tabular-nums}
 
 /* ===== padrao-v2/zm-a-2-feed.css ===== */
 /* MÓDULOS V2 · GRUPO A · FEED (prancha V2-M-Feed, aprovada pelo Paulo em 16/11/2026). O Feed é uma vista da Produção, dentro
