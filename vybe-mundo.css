@@ -1497,7 +1497,7 @@ html body.mundo.mundo-modulo .grupos-total b{color:#6B665E!important}
 html body.mundo.mundo-modulo .grupos-total span{color:#6B665E!important}
 html body.mundo.mundo-modulo .grupos-vazio{color:#6B665E!important}
 html body.mundo.mundo-modulo .grupo-titulo small{color:#6B665E!important}
-html body.mundo.mundo-modulo .grupo-tabela td{color:#6B665E!important}
+html body.mundo.mundo-modulo .grupo-tabela:not(.d3m-a-g-tab) td{color:#6B665E!important}
 html body.mundo.mundo-modulo .grupo-nome{color:#006CBD!important}
 html body.mundo.mundo-modulo .grupo-data-campo{color:#6B665E!important}
 html body.mundo.mundo-modulo .grupo-data-campo.is-late{color:#DB001C!important}
@@ -2719,13 +2719,13 @@ html body.mundo.mundo-modulo .item-list.day-activity-scroll{padding:6px 8px!impo
 html body.mundo.mundo-modulo .day-activity-row .item-name{font-weight:650!important}
 
 /* ===== Caixinhas de selecionar: arredondadas, brancas, marcadas na cor de ação com o "✓" branco ===== */
-html body.mundo :is(.container,[id^="painel-"],.workflow-modal,#workspace-drawer) input[type=checkbox]:not(.vb-alternar):not([role=switch]){appearance:none;-webkit-appearance:none;width:17px;height:17px;margin:0;flex:none;border-radius:5px;border:1.5px solid #CFC7BA;background:#fff;display:inline-grid;place-content:center;cursor:pointer;transition:background .12s,border-color .12s,box-shadow .12s;vertical-align:middle}
-html body.mundo :is(.container,[id^="painel-"],.workflow-modal,#workspace-drawer) input[type=checkbox]:not(.vb-alternar):not([role=switch]):hover{border-color:var(--vv-acao)}
-html body.mundo :is(.container,[id^="painel-"],.workflow-modal,#workspace-drawer) input[type=checkbox]:not(.vb-alternar):not([role=switch]):checked{background:var(--vv-acao) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;border-color:var(--vv-acao)}
-html body.mundo :is(.container,[id^="painel-"],.workflow-modal,#workspace-drawer) input[type=checkbox]:not(.vb-alternar):not([role=switch]):indeterminate{background:var(--vv-acao) linear-gradient(#fff,#fff) center/8px 2px no-repeat;border-color:var(--vv-acao)}
-html body.mundo :is(.container,[id^="painel-"],.workflow-modal,#workspace-drawer) input[type=checkbox]:not(.vb-alternar):not([role=switch]):focus-visible{outline:none;box-shadow:0 0 0 3px rgba(194,73,12,.25)}
+html body.mundo :is(.container,[id^="painel-"],.workflow-modal,#workspace-drawer) input[type=checkbox]:not(.vb-alternar):not([role=switch]):not(.d3m-a-g-tab *){appearance:none;-webkit-appearance:none;width:17px;height:17px;margin:0;flex:none;border-radius:5px;border:1.5px solid #CFC7BA;background:#fff;display:inline-grid;place-content:center;cursor:pointer;transition:background .12s,border-color .12s,box-shadow .12s;vertical-align:middle}
+html body.mundo :is(.container,[id^="painel-"],.workflow-modal,#workspace-drawer) input[type=checkbox]:not(.vb-alternar):not([role=switch]):not(.d3m-a-g-tab *):hover{border-color:var(--vv-acao)}
+html body.mundo :is(.container,[id^="painel-"],.workflow-modal,#workspace-drawer) input[type=checkbox]:not(.vb-alternar):not([role=switch]):not(.d3m-a-g-tab *):checked{background:var(--vv-acao) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;border-color:var(--vv-acao)}
+html body.mundo :is(.container,[id^="painel-"],.workflow-modal,#workspace-drawer) input[type=checkbox]:not(.vb-alternar):not([role=switch]):not(.d3m-a-g-tab *):indeterminate{background:var(--vv-acao) linear-gradient(#fff,#fff) center/8px 2px no-repeat;border-color:var(--vv-acao)}
+html body.mundo :is(.container,[id^="painel-"],.workflow-modal,#workspace-drawer) input[type=checkbox]:not(.vb-alternar):not([role=switch]):not(.d3m-a-g-tab *):focus-visible{outline:none;box-shadow:0 0 0 3px rgba(194,73,12,.25)}
 /* coluna das caixinhas nas tabelas (era escura) */
-html body.mundo.mundo-modulo :is(td,th):is(:has(> input[type=checkbox]),:has(> label > input[type=checkbox]),.col-check,.grupo-check,.cli-check,.sel){background:#fff!important;border-color:#EFEAE2!important}
+html body.mundo.mundo-modulo :is(td,th):not(.d3m-a-g-tab *):is(:has(> input[type=checkbox]),:has(> label > input[type=checkbox]),.col-check,.grupo-check,.cli-check,.sel){background:#fff!important;border-color:#EFEAE2!important}
 /* Linha da peça: a grade usa o espaço livre (era 109px fixo e cortava o selo e o formato) */
 html body.mundo.mundo-modulo .day-activity-row{padding:9px 9px 9px 11px!important;column-gap:7px!important}
 html body.mundo.mundo-modulo .day-activity-content{grid-template-columns:minmax(0,1fr) auto!important;column-gap:6px!important;row-gap:3px!important}

@@ -51,7 +51,11 @@
 #grupos-board.d3m-a-v2 .s-f-chip > i{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:6px;font-style:normal}
 #grupos-board.d3m-a-v2 .s-f-chip > i > svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 #grupos-board.d3m-a-v2 .s-f-chip:hover > i{background:var(--d3-veu-forte)}
-#grupos-board.d3m-a-v2 .s-f-limpar{appearance:none;flex:none;height:28px;margin:0 0 0 auto;padding:0 8px;border:0;border-radius:var(--d3-r-botao);background:none;box-shadow:none;color:var(--d3-tinta);font:500 var(--d3-fs-apoio) var(--vv-texto,Inter,sans-serif);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* Limpar filtros: aparece com um filtro só, logo depois dos chips, com cara de botão (Paulo, 02/12/2026: "não achei um botão fácil"). */
+#grupos-board.d3m-a-v2 .s-f-limpar{appearance:none;flex:none;display:inline-flex;align-items:center;gap:5px;height:28px;margin:0 0 0 4px;padding:0 11px 0 8px;border:1px solid var(--d3-veu-forte);border-radius:var(--d3-r-botao);background:var(--d3-veu);box-shadow:none;color:var(--d3-tinta);font:600 var(--d3-fs-apoio) var(--vv-texto,Inter,sans-serif);cursor:pointer}
+#grupos-board.d3m-a-v2 .s-f-limpar:hover{background:var(--d3-veu-forte)}
+#grupos-board.d3m-a-v2 .s-f-limpar > i{display:inline-grid;width:14px;height:14px}
+#grupos-board.d3m-a-v2 .s-f-limpar > i > svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 #grupos-board.d3m-a-v2 :is(.s-f-chip,.s-f-limpar):focus-visible{outline:2px solid var(--d3-tinta);outline-offset:1px}
 
 /* 4 */

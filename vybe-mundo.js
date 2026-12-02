@@ -847,13 +847,17 @@
   function pesoNoGuia(x, hoje) {
     const v = veicDe(x), st = String(x.d.status || ''), amanha = somar(hoje, 1);
     if (x.sit === 'atrasada' && v && v < hoje) return 0; if (x.sit === 'atrasada' && !prazoDesatualizado(x, hoje)) return 1; if (v === hoje) return 2;
+    // Prazo de hoje (02/12/2026): é do dia de quem faz, logo depois do que vai ao ar hoje. A que já espera aprovação não.
+    if (String(x.d.prazo_iso || '').slice(0, 10) === hoje && !/aprova/i.test(st)) return 2;
     if (/altera|ajuste|corre/i.test(st)) return 3; if (/aprova/i.test(st)) return 4; if (v === amanha) return 5; return 6;
   }
   function motivoNoGuia(x, hoje) {
     const v = veicDe(x), st = String(x.d.status || '');
     if (x.sit === 'atrasada' && v && v < hoje) return `Furou a data do cliente (ia ao ar ${diaMes(v)})`;
     if (x.sit === 'atrasada' && !prazoDesatualizado(x, hoje)) return `Prazo venceu em ${diaMes(x.d.prazo_iso)}${v ? ' · vai ao ar ' + (v === hoje ? 'hoje' : diaMes(v)) : ''}`;
-    if (v === hoje) return 'Vai ao ar hoje'; if (/altera|ajuste|corre/i.test(st)) return 'Pediram ajuste: devolva antes de começar outra';
+    if (v === hoje) return 'Vai ao ar hoje';
+    if (String(x.d.prazo_iso || '').slice(0, 10) === hoje && !/aprova/i.test(st)) return `Prazo hoje${v ? ' · vai ao ar ' + diaMes(v) : ''}`;
+    if (/altera|ajuste|corre/i.test(st)) return 'Pediram ajuste: devolva antes de começar outra';
     if (/aprova/i.test(st)) return 'Esperando aprovação'; if (v === somar(hoje, 1)) return 'Vai ao ar amanhã'; return v ? 'Vai ao ar ' + diaMes(v) : 'Sem data do cliente';
   }
   function passosDoGuia(itens, hoje, comQuem = false) {
@@ -2260,10 +2264,15 @@
         return r >= iniSem && r <= fimSem && isFinishedItem(d) && [...(d.responsavel_ids || []), d.responsavel_id].some((id) => id != null && selIds.includes(String(id))); })
         .map((d) => ({ d, ref: String(d.veiculacao_iso || d.prazo_iso || '').slice(0, 10), sit: 'concluida', quem: [] })) : [];
     const atrasadasP = naFila.filter((x) => x.sit === 'atrasada' && !desatualizada(x));
-    const deHojeP = naFila.filter((x) => !atrasadasP.includes(x) && dataDe(x) === hoje);
+    // Para hoje é o que vai ao ar hoje E o que tem prazo hoje (Paulo, 02/12/2026: "tem 5 vídeos com prazo de hoje, pq
+    // tá como se ele não tivesse nada pra fazer?"). A ordem da fila continua pela data do cliente; o prazo só decide
+    // se a peça é do dia de quem faz.
+    const prazoDe = (x) => String(x.d.prazo_iso || '').slice(0, 10);
+    const ehDoDia = (x, dia) => dataDe(x) === dia || prazoDe(x) === dia;
+    const deHojeP = naFila.filter((x) => !atrasadasP.includes(x) && ehDoDia(x, hoje));
     const hojeP = naFila.filter((x) => atrasadasP.includes(x) || deHojeP.includes(x));
-    const semanaP = naFila.filter((x) => hojeP.includes(x) || (dataDe(x) && dataDe(x) <= fimSem));
-    const amanha = abertas.filter((x) => x.sit !== 'atrasada' && dataDe(x) === somar(hoje, 1)).length;
+    const semanaP = naFila.filter((x) => hojeP.includes(x) || (dataDe(x) && dataDe(x) <= fimSem) || (prazoDe(x) && prazoDe(x) <= fimSem));
+    const amanha = abertas.filter((x) => x.sit !== 'atrasada' && !ehDoDia(x, hoje) && ehDoDia(x, somar(hoje, 1))).length;
     const maisAntiga = atrasadasP.map(dataDe).filter(Boolean).sort()[0] || '';
     const diasDe = (iso) => Math.max(1, Math.round((Date.parse(hoje + 'T12:00:00Z') - Date.parse(iso + 'T12:00:00Z')) / 864e5));
     const daSemana = feitas.length + semanaP.length, feitasHoje = feitas.filter((x) => x.ref === hoje).length;
@@ -2355,7 +2364,7 @@
       else if (hojeVerTodas && filtroTarefas !== 'feitas') { // "Filtros": a mesma lista, agrupada por status
         const g = new Map(); for (const x of cabe) { const st = String(x.d.status || 'Sem status').trim() || 'Sem status'; if (!g.has(st)) g.set(st, []); g.get(st).push(x); }
         corpo = [...g.entries()].sort((a, b) => rankStatus(a[0]) - rankStatus(b[0])).map(([st, l]) => { ultQ = ''; return `<div class="v2t-grupo"><span>${esc(st)}</span><b>${l.length}</b></div>${l.map(lin).join('')}`; }).join('');
-      } else { const grupoDe = (x) => (x.sit === 'concluida' ? 'Feitas' : x.sit === 'atrasada' && !desatualizada(x) ? 'Atrasadas' : dataDe(x) === hoje ? 'Hoje' : dataDe(x) === somar(hoje, 1) ? 'Amanhã' : 'Depois');
+      } else { const grupoDe = (x) => (x.sit === 'concluida' ? 'Feitas' : x.sit === 'atrasada' && !desatualizada(x) ? 'Atrasadas' : ehDoDia(x, hoje) ? 'Hoje' : ehDoDia(x, somar(hoje, 1)) ? 'Amanhã' : 'Depois');
         let ant = ''; corpo = cabe.map((x) => { const g = grupoDe(x), cab = g !== ant ? `<div class="d3h-grupo-cel"><span>${g}</span><b>${n0(cabe.filter((y) => grupoDe(y) === g).length)}</b></div>` : ''; ant = g; if (cab) ultQ = ''; return cab + lin(x); }).join(''); }
       const naSemana = semanaP.length - hojeP.length;
       const pe = [resto > 0 ? `+ ${n0(resto)} · <button type="button" class="d3h-link" data-hoje-acao="lista-inteira">mostrar</button>` : filtroTarefas === 'hoje' && naSemana > 0 ? `+ ${n0(naSemana)} na semana · <button type="button" class="d3h-link" data-hoje-acao="filtro" data-valor="semana">mostrar</button>` : '',
@@ -2403,6 +2412,7 @@
         if (!v) return ['sem data', ''];
         if (v < hoje && !desatualizada(x)) return [`venceu ${dmD3(v)}`, 'r'];
         if (v === hoje) return [veic(x) === hoje ? 'publica hoje' : 'prazo hoje', 'a'];
+        if (prazoDe(x) === hoje) return ['prazo hoje', 'a'];
         return [`${v === somar(hoje, 1) ? 'amanhã' : NOME_DIA[new Date(v + 'T12:00:00Z').getUTCDay()].slice(0, 3)} ${dmD3(v)}`, '']; };
       const ETAPAS_V2 = ['Briefing', 'Texto', 'Arte', 'Aprovação', 'Publicar'];
       const trilhaV2 = (d) => { const n = etapaDe(d), rot = n >= 5 ? 'Publicada' : `Etapa de agora: ${ETAPAS_V2[n]}`;
@@ -2606,7 +2616,7 @@
     const hoje = hojeIso(), dataDe = (x) => veicDe(x) || x.ref || '';
     const abertas = fila.itens.filter((x) => x.sit !== 'concluida');
     const atrasadas = abertas.filter((x) => x.sit === 'atrasada' && !prazoDesatualizado(x, hoje)).length;
-    const paraHoje = abertas.filter((x) => !(x.sit === 'atrasada' && !prazoDesatualizado(x, hoje)) && dataDe(x) === hoje).length;
+    const paraHoje = abertas.filter((x) => !(x.sit === 'atrasada' && !prazoDesatualizado(x, hoje)) && (dataDe(x) === hoje || String(x.d.prazo_iso || '').slice(0, 10) === hoje)).length;
     const feitasHoje = fila.itens.filter((x) => x.sit === 'concluida' && dataDe(x) === hoje).length;
     return { atrasadas, paraHoje, feitasHoje, totalHoje: atrasadas + paraHoje + feitasHoje };
   }
@@ -3846,7 +3856,7 @@
     const fila = minhaFila(), hoje = hojeIso();
     const dataDe = (x) => veicDe(x) || x.ref || '';
     const abertas = fila ? fila.itens.filter((x) => x.sit !== 'concluida') : [];
-    const deHoje = fila ? fila.itens.filter((x) => dataDe(x) === hoje || (x.sit === 'atrasada' && !prazoDesatualizado(x, hoje))) : [];
+    const deHoje = fila ? fila.itens.filter((x) => dataDe(x) === hoje || String(x.d.prazo_iso || '').slice(0, 10) === hoje || (x.sit === 'atrasada' && !prazoDesatualizado(x, hoje))) : [];
     const feitasHoje = deHoje.filter((x) => x.sit === 'concluida').length;
     const { ordem } = passosDoGuia(abertas, hoje, false), x0 = ordem[0];
     const cli = (x) => (typeof clientesDoItem === 'function' ? clientesDoItem(x.d)[0] : x.d.cliente) || '';
