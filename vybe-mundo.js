@@ -574,7 +574,9 @@
   // Mesma fila do topo (operadorDoTopo + focusOwnItems + focusReferenceDate): o número aqui
   // é o mesmo da barra e do Modo Foco.
   // "Ver como" (Paulo, 06/11/2026; 09/11 vale para a tela toda): o estado e as regras ficam junto de souDono.
-  let hojeVerTodas = (() => { try { return localStorage.getItem('vybe.hoje.todas') === '1'; } catch { return false; } })();
+  // Minhas tarefas já abre dividida por status (Paulo, 02/12/2026: "quero que fique dividido por status também"); quem
+  // desligar o "Por status" fica com a lista na ordem, guardado como '0'.
+  let hojeVerTodas = (() => { try { return localStorage.getItem('vybe.hoje.todas') !== '0'; } catch { return true; } })();
   // A fila do Hoje: a da pessoa (ou de quem se "vê como") ou, para os donos, a de várias pessoas juntas (pessoasHoje).
   // Uma peça de duas pessoas aparece uma vez só, com o nome das duas (quem).
   function minhaFila() {
@@ -2363,7 +2365,7 @@
       if (!lista.length) corpo = `<p class="d3h-vazio">${termo ? 'Nada com esse texto neste filtro.' : vazio}</p>`;
       else if (hojeVerTodas && filtroTarefas !== 'feitas') { // "Filtros": a mesma lista, agrupada por status
         const g = new Map(); for (const x of cabe) { const st = String(x.d.status || 'Sem status').trim() || 'Sem status'; if (!g.has(st)) g.set(st, []); g.get(st).push(x); }
-        corpo = [...g.entries()].sort((a, b) => rankStatus(a[0]) - rankStatus(b[0])).map(([st, l]) => { ultQ = ''; return `<div class="v2t-grupo"><span>${esc(st)}</span><b>${l.length}</b></div>${l.map(lin).join('')}`; }).join('');
+        corpo = [...g.entries()].sort((a, b) => rankStatus(a[0]) - rankStatus(b[0])).map(([st, l]) => { ultQ = ''; return `<div class="v2t-grupo com-cor" style="--st:${esc(corStatus(l[0].d, l[0].sit))}"><span>${esc(st)}</span><b>${l.length}</b></div>${l.map(lin).join('')}`; }).join('');
       } else { const grupoDe = (x) => (x.sit === 'concluida' ? 'Feitas' : x.sit === 'atrasada' && !desatualizada(x) ? 'Atrasadas' : ehDoDia(x, hoje) ? 'Hoje' : ehDoDia(x, somar(hoje, 1)) ? 'Amanhã' : 'Depois');
         let ant = ''; corpo = cabe.map((x) => { const g = grupoDe(x), cab = g !== ant ? `<div class="d3h-grupo-cel"><span>${g}</span><b>${n0(cabe.filter((y) => grupoDe(y) === g).length)}</b></div>` : ''; ant = g; if (cab) ultQ = ''; return cab + lin(x); }).join(''); }
       const naSemana = semanaP.length - hojeP.length;
@@ -2438,7 +2440,7 @@
       if (!listaV2.length) corpoV2 = `<p class="d3v-estado"><b>${termo ? 'Nada com esse texto neste filtro.' : vazioV2}</b>${termo ? '' : filtroTarefas === 'hoje' && semanaP.length ? 'O que vem na semana está em Semana.' : 'Quando uma peça entrar na sua fila, ela aparece aqui na ordem do dia.'}</p>`;
       else if (hojeVerTodas && filtroTarefas !== 'feitas') {
         const g = new Map(); for (const x of listaV2) { const st = String(x.d.status || 'Sem status').trim() || 'Sem status'; if (!g.has(st)) g.set(st, []); g.get(st).push(x); }
-        corpoV2 = [...g.entries()].sort((a, b) => rankStatus(a[0]) - rankStatus(b[0])).map(([st, l]) => `<div class="d3m-a-mt-grp"><span>${esc(st)}</span><b>${n0(l.length)}</b></div>${l.map((x) => linhaV2(x, null)).join('')}`).join('');
+        corpoV2 = [...g.entries()].sort((a, b) => rankStatus(a[0]) - rankStatus(b[0])).map(([st, l]) => `<div class="d3m-a-mt-grp com-cor" style="--st:${esc(corStatus(l[0].d, l[0].sit))}"><span>${esc(st)}</span><b>${n0(l.length)}</b></div>${l.map((x) => linhaV2(x, null)).join('')}`).join('');
       } else { let ant = ''; corpoV2 = listaV2.map((x) => { const r = x === primeiraV2 && !termo ? ['Agora', 'r'] : grupoV2(x), rep = r[0] === ant; ant = r[0]; return linhaV2(x, rep ? null : r); }).join(''); }
       const filtrosV2 = `<span class="d3m-a-seg" role="radiogroup" aria-label="Filtrar a lista">${Object.entries(GRUPOS).map(([k, [rot, l]]) => `<button type="button" role="radio" aria-checked="${k === filtroTarefas}" data-hoje-acao="filtro" data-valor="${k}">${rot}<b${k === 'atrasadas' && l.length ? ' class="r"' : ''}>${n0(l.length)}</b></button>`).join('')}</span>`;
       // O limite de carga é o do painel de direção de arte (peso de cada peça contra o limite da pessoa); sem ele, as abertas.
@@ -2523,7 +2525,7 @@
     // Linha que abre no lugar (Direção 3): troca só o aria-expanded, sem repintar, e lembra para a próxima pintura.
     if (acao === 'abre') { const k = String(valor || ''); if (abertosD3.has(k)) abertosD3.delete(k); else abertosD3.add(k);
       hud.querySelectorAll('#vv-hoje [data-abre]').forEach((x) => { if (x.dataset.abre === k) x.setAttribute('aria-expanded', String(abertosD3.has(k))); }); return; }
-    if (acao === 'todas' || acao === 'prioridades') { hojeVerTodas = acao === 'todas'; try { localStorage.setItem('vybe.hoje.todas', hojeVerTodas ? '1' : ''); } catch { /* sem guardar */ } pintarHoje(); return; }
+    if (acao === 'todas' || acao === 'prioridades') { hojeVerTodas = acao === 'todas'; try { localStorage.setItem('vybe.hoje.todas', hojeVerTodas ? '1' : '0'); } catch { /* sem guardar */ } pintarHoje(); return; }
     if (acao === 'peca') { chamar('openItemWorkspace', String(valor)); return; }
     if (acao === 'foco') { const alvo = verComo || eu?.id; if (alvo) chamar('chooseFocusUser', String(alvo)); return; }
     if (acao === 'demandas') { chamar('chooseManagerMode', 'demandas'); return; } // direto em Demandas, sem passar pelo Painel
