@@ -170,3 +170,8 @@
   #vv-hoje .d3m-a-mt-cols,#vv-hoje .d3m-a-mt-lin{grid-template-columns:60px 28px minmax(0,1fr) 112px 112px 144px 40px}
   #vv-hoje .d3m-a-mt .d3m-a-mt-quem > .v2t-dono-nome{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
+/* Por status: cada bloco com o nome na cor do status (Paulo, 02/12/2026: "alteração vermelho, em andamento laranja").
+   A cor vem do quadro (--st na linha do grupo); o nome mistura com a tinta para ler bem no Claro, no Fumê e no Escuro. */
+#vv-hoje :is(.v2t-grupo,.d3m-a-mt-grp).com-cor > span{display:inline-flex;align-items:center;gap:7px;color:color-mix(in srgb,var(--st) 78%,var(--d3-tinta));font-weight:600}
+#vv-hoje :is(.v2t-grupo,.d3m-a-mt-grp).com-cor > span::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--st)}
+#vv-hoje :is(.v2t-grupo,.d3m-a-mt-grp).com-cor{box-shadow:inset 3px 0 0 var(--st)}
