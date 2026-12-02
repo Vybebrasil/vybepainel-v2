@@ -2605,7 +2605,9 @@ let pv2GruposCaptacao = true;
 // padrão e volta pelo menu "Colunas". Nada se perde: ele fica no title da linha, na gaveta (copiar), na busca e no CSV.
 // O Formato também sai por padrão (Paulo, 20/11/2026: "se tem o formato do conteúdo antes do nome sempre, não precisa da
 // tabela de formato"): o tipo já abre o nome ("Reels · Black Friday"). Volta por "Colunas"; o filtro Formato continua.
-let pv2GruposComId = false, pv2GruposComFormato = false;
+// O Arquivo fica à mostra por padrão, ao lado da Captação (Paulo, 02/12/2026: "consegue acrescentar a parte de arquivo? pra
+// eu subir por aqui"); "Colunas" esconde e fica guardado como semArquivo.
+let pv2GruposComId = false, pv2GruposComFormato = false, pv2GruposComArquivo = true;
 const PV2_GRUPOS_EXTRAS = ['captacao', 'tipo_conteudo', 'off_audio', 'prioridade'];
 // OS OUTROS FILTROS DA LINHA (Paulo, 19/11/2026: "não seria ideal ter mais filtros?"). Pessoa e carteira são as do painel
 // inteiro (selectedPersonIds e filtroCarteira, as mesmas das abas do Feed), para não nascer um segundo filtro de pessoa;
@@ -2729,6 +2731,7 @@ function pv2GruposRestaurar() {
   pv2GruposCaptacao = salvo.semCaptacao !== true;
   pv2GruposComId = salvo.comId === true;
   pv2GruposComFormato = salvo.comFormato === true;
+  pv2GruposComArquivo = salvo.semArquivo !== true;
   const lista = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
   pv2GruposFormatos.clear(); lista(salvo.formatos).forEach((v) => pv2GruposFormatos.add(v));
   pv2GruposCaptacoes.clear(); lista(salvo.captacoes).forEach((v) => pv2GruposCaptacoes.add(v));
@@ -2753,7 +2756,7 @@ function pv2GruposPrefsAtuais() {
   const pessoas = typeof selectedPersonIds === 'undefined' ? [] : [...selectedPersonIds].map(String);
   const carteira = typeof filtroCarteira === 'undefined' || filtroCarteira === 'all' ? '' : filtroCarteira;
   const d = pv2GruposData;
-  return { clientes: [...pv2GruposClientes], ordem: ORDEM, ...(pv2GruposCaptacao ? {} : { semCaptacao: true }), ...(pv2GruposComId ? { comId: true } : {}), ...(pv2GruposComFormato ? { comFormato: true } : {}),
+  return { clientes: [...pv2GruposClientes], ordem: ORDEM, ...(pv2GruposCaptacao ? {} : { semCaptacao: true }), ...(pv2GruposComId ? { comId: true } : {}), ...(pv2GruposComFormato ? { comFormato: true } : {}), ...(pv2GruposComArquivo ? {} : { semArquivo: true }),
     ...(pv2GruposFormatos.size ? { formatos: [...pv2GruposFormatos] } : {}), ...(pv2GruposCaptacoes.size ? { captacoes: [...pv2GruposCaptacoes] } : {}),
     ...(d.recorte || d.campo !== 'veiculacao_iso' ? { data: { campo: d.campo, recorte: d.recorte, de: d.de, ate: d.ate } } : {}),
     ...(pessoas.length ? { pessoas } : {}), ...(carteira ? { carteira } : {}) };
@@ -2877,7 +2880,7 @@ function pv2GruposPintarMenu({ soLista = false } = {}) {
   const visto = `<i class="s-f-visto" aria-hidden="true">${PV2_IC.ok}</i>`;
   if (pv2GruposMenuQual === 'colunas') {
     const op = (v, r, on) => `<button type="button" class="s-f-op" role="checkbox" aria-checked="${on}" data-coluna="${v}" onclick="pv2GruposAlternarColuna('${v}')"><span>${r}</span>${on ? visto : ''}</button>`;
-    menu.innerHTML = '<div class="status-editor-head">Colunas</div>' + op('captacao', 'Captação', pv2GruposCaptacao) + op('formato', 'Formato', pv2GruposComFormato) + op('id', 'ID', pv2GruposComId) + op('colunas', 'Tipo, OFF, prioridade, quem cadastrou e quando', pv2GruposColunas);
+    menu.innerHTML = '<div class="status-editor-head">Colunas</div>' + op('captacao', 'Captação', pv2GruposCaptacao) + op('arquivo', 'Arquivo', pv2GruposComArquivo) + op('formato', 'Formato', pv2GruposComFormato) + op('id', 'ID', pv2GruposComId) + op('colunas', 'Tipo, OFF, prioridade, quem cadastrou e quando', pv2GruposColunas);
     return;
   }
   if (pv2GruposMenuQual === 'pessoa') {
@@ -2928,7 +2931,7 @@ function pv2GruposPintarMenu({ soLista = false } = {}) {
 }
 // Uma coluna do menu "Colunas": a tabela redesenha e o menu continua aberto na mesma opção.
 function pv2GruposAlternarColuna(qual) {
-  pv2GruposAlternar(['captacao', 'id', 'formato'].includes(qual) ? qual : 'colunas');
+  pv2GruposAlternar(['captacao', 'arquivo', 'id', 'formato'].includes(qual) ? qual : 'colunas');
   pv2GruposPintarMenu();
   document.querySelector(`#s-f-menu [data-coluna="${qual}"]`)?.focus();
 }
@@ -2941,6 +2944,7 @@ function pv2GruposMarcarRecorte(marcar) {
 function pv2GruposAlternar(qual) {
   if (qual === 'colunas') pv2GruposColunas = !pv2GruposColunas;
   if (qual === 'captacao') { pv2GruposCaptacao = !pv2GruposCaptacao; pv2GruposGuardar(); }
+  if (qual === 'arquivo') { pv2GruposComArquivo = !pv2GruposComArquivo; pv2GruposGuardar(); }
   if (qual === 'id') { pv2GruposComId = !pv2GruposComId; pv2GruposGuardar(); }
   if (qual === 'formato') { pv2GruposComFormato = !pv2GruposComFormato; pv2GruposGuardar(); }
   if (qual === 'lote') { pv2GruposLote = !pv2GruposLote; if (!pv2GruposLote && SELECIONADAS.size && typeof limparSelecao === 'function') limparSelecao(); }
@@ -2958,7 +2962,92 @@ function pv2GruposExportar() {
   a.download = `${String(d.nome || 'grupo').toLowerCase().replace(/[^a-z0-9à-ú]+/gi, '-')}.csv`;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-function pv2GrupoLinha(item, { lote, extras, hoje, cap = false, comId = false, comFormato = false }) {
+// ARQUIVO NA TABELA DE GRUPOS (Paulo, 02/12/2026: "consegue acrescentar a parte de arquivo? pra eu subir por aqui, igual
+// tá aí clientes, status, captação"). O mesmo envio da gaveta e da mesa de planejamento (enviarArquivoDaPeca, vybe-arquivos.js):
+// a pasta do cliente no Drive, PNG/JPG/WEBP/PDF até 200 MB, o grande em pedaços. As miniaturas vêm numa pergunta só
+// (/api/painel?area=arquivos), depois que a tabela está na tela, e ficam guardadas: a folha se redesenha a cada mudança
+// e não pode ir ao servidor de novo por isso. Sem chave no mapa = não perguntado; null = sem arquivo; objeto = tem.
+const PV2_ARQ = new Map(), PV2_ARQ_ENVIANDO = new Map();
+let pv2ArqPedindo = false;
+function pv2ArqCelula(itemId) {
+  const id = String(itemId);
+  if (PV2_ARQ_ENVIANDO.has(id)) return `<span class="s-f-arq-env" title="Enviando…">${safeText(PV2_ARQ_ENVIANDO.get(id))}</span>`;
+  if (!PV2_ARQ.has(id)) return '<span class="s-f-arq-env" title="Conferindo os arquivos…">·</span>';
+  const info = PV2_ARQ.get(id);
+  const mais = `<button type="button" class="s-f-arq-mais" onclick="pv2ArqEscolher('${jsArg(id)}')" title="Enviar arquivo (ou arraste para cá). Vai para a pasta do cliente no Drive." aria-label="Enviar arquivo">+</button>`;
+  if (!info) return mais;
+  const n = Number(info.total) || 1, nome = safeText(String(info.nome || 'arquivo')), conta = n > 1 ? `<i>${n}</i>` : '';
+  const ver = info.thumb
+    ? `<button type="button" class="s-f-arq-ver" title="${nome}${n > 1 ? ` · ${n} arquivos` : ''} · abrir no Drive" onclick="window.open('${jsArg(String(info.abrir || info.thumb))}','_blank','noopener')"><img src="${safeText(String(info.thumb))}" alt="" loading="lazy">${conta}</button>`
+    // Arquivo que ainda mora no Monday não tem miniatura estável: a célula diz que existe e abre a peça.
+    : `<button type="button" class="s-f-arq-ver sem" title="${nome}${n > 1 ? ` · ${n} arquivos` : ''} · sem prévia. Abrir a peça." onclick="openItemWorkspace('${jsArg(id)}')">${n}</button>`;
+  return ver + mais;
+}
+function pv2ArqRepintar(ids = null) {
+  for (const c of document.querySelectorAll('#grupos-board td.s-f-arq[data-item]')) if (!ids || ids.includes(c.dataset.item)) c.innerHTML = pv2ArqCelula(c.dataset.item);
+}
+async function pv2ArqCarregar() {
+  if (pv2ArqPedindo) return;
+  const faltando = [...new Set([...document.querySelectorAll('#grupos-board td.s-f-arq[data-item]')].map((c) => c.dataset.item).filter((id) => id && !PV2_ARQ.has(id)))].slice(0, 300);
+  if (!faltando.length) return;
+  pv2ArqPedindo = true;
+  try {
+    const r = await fetch(`/api/painel?area=arquivos&itens=${encodeURIComponent(faltando.join(','))}`, { credentials: 'same-origin', cache: 'no-store' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d?.ok) throw new Error(d?.error || `HTTP ${r.status}`);
+    faltando.forEach((id) => PV2_ARQ.set(id, (d.itens || {})[id] || null));
+  } catch (erro) {
+    // Falhar a leitura não pode esconder o caminho de enviar: a célula vira o +; quem já tem arquivo vê ao abrir a peça.
+    console.warn('Arquivos da tabela indisponíveis:', erro.message);
+    faltando.forEach((id) => PV2_ARQ.set(id, null));
+  } finally { pv2ArqPedindo = false; }
+  pv2ArqRepintar(faltando);
+  pv2ArqCarregar(); // a folha pode ter mostrado mais linhas enquanto isso
+}
+function pv2ArqEscolher(itemId) {
+  const input = document.createElement('input');
+  input.type = 'file'; input.multiple = true; input.hidden = true;
+  input.accept = 'image/png,image/jpeg,image/webp,application/pdf';
+  input.onchange = () => { pv2ArqEnviar(itemId, [...(input.files || [])]); input.remove(); };
+  document.body.appendChild(input); input.click();
+}
+function pv2ArqArrastando(ev, td) {
+  if (!Array.from(ev.dataTransfer?.types || []).includes('Files')) return;
+  ev.preventDefault(); td.classList.add('arrastando');
+}
+function pv2ArqSoltar(ev, td, itemId) {
+  ev.preventDefault(); ev.stopPropagation(); td.classList.remove('arrastando');
+  pv2ArqEnviar(itemId, [...(ev.dataTransfer?.files || [])]);
+}
+// Vários de uma vez, um atrás do outro (um carrossel são várias páginas), com a contagem na própria célula.
+async function pv2ArqEnviar(itemId, arquivos) {
+  const id = String(itemId); if (!id || !arquivos.length || PV2_ARQ_ENVIANDO.has(id)) return;
+  const total = arquivos.length, foram = [], falhas = []; let ultimo = null;
+  try {
+    for (let i = 0; i < total; i += 1) {
+      const file = arquivos[i], deQuantos = total > 1 ? `${i + 1}/${total}` : '';
+      PV2_ARQ_ENVIANDO.set(id, deQuantos || '…'); pv2ArqRepintar([id]);
+      try {
+        const r = await enviarArquivoDaPeca(id, file, (pct) => { if (pct < 100) { PV2_ARQ_ENVIANDO.set(id, `${deQuantos ? deQuantos + ' · ' : ''}${pct}%`); pv2ArqRepintar([id]); } });
+        const drive = r?.drive_file_id || '';
+        ultimo = { nome: file.name, thumb: drive ? `https://drive.google.com/thumbnail?id=${drive}&sz=w160` : null, abrir: drive ? `https://drive.google.com/file/d/${drive}/view` : null };
+        foram.push(file.name);
+      } catch (erro) { falhas.push({ nome: file.name, motivo: erro.message }); }
+    }
+  } finally { PV2_ARQ_ENVIANDO.delete(id); }
+  if (foram.length) {
+    const antes = PV2_ARQ.get(id);
+    PV2_ARQ.set(id, { ...ultimo, total: (Number(antes?.total) || 0) + foram.length });
+    showToast(foram.length === 1 ? `✓ ${foram[0]} guardado na pasta do cliente no Drive` : `✓ ${foram.length} arquivos guardados na pasta do cliente no Drive`, 'ok', 6000);
+  }
+  pv2ArqRepintar([id]);
+  if (falhas.length) {
+    const texto = falhas.map((f) => `${f.nome}: ${f.motivo}`).join('\n');
+    if (typeof daPlanningContarFalhaDeEnvio === 'function') daPlanningContarFalhaDeEnvio(falhas.length === 1 ? falhas[0].nome : `${falhas.length} arquivos`, texto);
+    else showToast(`Não foi possível enviar: ${texto}`, 'err', 10000);
+  }
+}
+function pv2GrupoLinha(item, { lote, extras, hoje, cap = false, arq = false, comId = false, comFormato = false }) {
   const parar = 'event.stopPropagation()', id = jsArg(item.id), marcada = SELECIONADAS.has(String(item.id));
   const nome = String(item.nome || 'Sem título'), corte = nome.indexOf(' - ');
   const titulo = corte > 0 ? `<b>${safeText(nome.slice(0, corte))}</b> · ${safeText(nome.slice(corte + 3))}` : `<b>${safeText(nome)}</b>`;
@@ -2976,6 +3065,8 @@ function pv2GrupoLinha(item, { lote, extras, hoje, cap = false, comId = false, c
     + `<td data-label="Status" onclick="${parar}">${pv2StatusBotao(item)}</td>`
     // A Captação ao lado do Status, com a pílula e o menu dela (Paulo, 19/11/2026: "a tabela do status... e separada também").
     + (cap ? `<td class="s-f-cap" data-label="Captação" onclick="${parar}">${pillEditavel(item, 'captacao')}</td>` : '')
+    // O Arquivo: a miniatura do que a peça tem e o + para subir mais (ou arrastar o arquivo para a célula).
+    + (arq ? `<td class="s-f-arq" data-label="Arquivo" data-item="${safeText(item.id)}" onclick="${parar}" ondragover="pv2ArqArrastando(event,this)" ondragleave="this.classList.remove('arrastando')" ondrop="pv2ArqSoltar(event,this,'${id}')">${pv2ArqCelula(item.id)}</td>` : '')
     + `<td data-label="Prazo" onclick="${parar}">${data('prazo', item.prazo_iso, item.prazo_atrasado)}</td>`
     + `<td data-label="Veiculação" onclick="${parar}">${data('veiculacao', item.veiculacao_iso, pv2GrupoVencida(item, hoje))}</td>`
     + `<td class="d3m-a-g-quem" onclick="${parar}">${pv2Av(item)}</td>`
@@ -2996,9 +3087,9 @@ function pv2GruposHtml({ grupos, quadro, base = null, semFiltro = null }) {
   const recorte = pv2GruposStatus ? doFiltro.filter((i) => stDe(i) === pv2GruposStatus) : doFiltro;
   const todos = gruposExpandidos.has(grupo.id), visiveis = todos ? recorte : recorte.slice(0, LINHAS_POR_GRUPO), restam = recorte.length - visiveis.length;
   // As caixas de marcar ficam sempre à vista (Bia, 18/11): marcar várias não depende mais de achar o "Marcar várias".
-  const lote = true, extras = pv2GruposColunas, cap = pv2GruposCaptacao && quadro === 'producao';
+  const lote = true, extras = pv2GruposColunas, cap = pv2GruposCaptacao && quadro === 'producao', arq = pv2GruposComArquivo && quadro === 'producao';
   const comId = pv2GruposComId, comFormato = pv2GruposComFormato;
-  const escondidas = (comId ? [] : ['ID']).concat(comFormato ? [] : ['formato']).concat(cap ? [] : ['captação']).concat(extras ? [] : ['tipo', 'off', 'prioridade', 'quem cadastrou', 'quando']);
+  const escondidas = (comId ? [] : ['ID']).concat(comFormato ? [] : ['formato']).concat(cap ? [] : ['captação']).concat(arq ? [] : ['arquivo']).concat(extras ? [] : ['tipo', 'off', 'prioridade', 'quem cadastrou', 'quando']);
   const marcadasAqui = recorte.filter((i) => SELECIONADAS.has(String(i.id))).length;
   // O ↕ vai em desenho: o caractere vira emoji colorido no Windows.
   const pv2SetaDupla = typeof ICONE !== 'undefined' && ICONE.ordenar ? ICONE.ordenar : '↕';
@@ -3006,7 +3097,7 @@ function pv2GruposHtml({ grupos, quadro, base = null, semFiltro = null }) {
   const th = (campo, rotulo) => { const on = ORDEM.campo === campo; return `<th class="s-f-c-${campo}"${on ? ` aria-sort="${ORDEM.desc ? 'descending' : 'ascending'}"` : ''}><button type="button" class="d3m-a-th${on ? ' on' : ''}" onclick="ordenarPor('${campo}')" title="Ordenar por ${rotulo}${on ? (ORDEM.desc ? ' (maior para menor)' : ' (menor para maior)') : ''}">${rotulo}<i class="s-f-seta" aria-hidden="true">${on ? (ORDEM.desc ? '↓' : '↑') : pv2SetaDupla}</i></button></th>`; };
   const todasMarcadas = recorte.length > 0 && recorte.every((i) => SELECIONADAS.has(String(i.id)));
   const cabeca = (lote ? `<th class="grupo-marcar"><input type="checkbox" ${todasMarcadas ? 'checked' : ''} aria-label="Selecionar ${recorte.length === grupo.itens.length ? 'tudo' : `as ${recorte.length} do filtro`} em ${safeText(grupo.nome)}" title="${todasMarcadas ? 'Desmarcar' : 'Marcar'} ${recorte.length === 1 ? 'a peça' : `as ${recorte.length} peças`}${recorte.length === grupo.itens.length ? ' do grupo' : ' deste filtro'}" onchange="${recorte.length === grupo.itens.length ? `selecionarGrupo('${jsArg(grupo.id)}',this.checked,'${quadro}')` : 'pv2GruposMarcarRecorte(this.checked)'}"></th>` : '')
-    + (comId ? th('id', 'ID') : '') + th('nome', 'Conteúdo') + th('cliente', 'Cliente') + (comFormato ? th('formato', 'Formato') : '') + th('status', 'Status') + (cap ? th('captacao', 'Captação') : '') + th('prazo_iso', 'Prazo') + th('veiculacao_iso', 'Veiculação') + th('responsavel', 'Quem')
+    + (comId ? th('id', 'ID') : '') + th('nome', 'Conteúdo') + th('cliente', 'Cliente') + (comFormato ? th('formato', 'Formato') : '') + th('status', 'Status') + (cap ? th('captacao', 'Captação') : '') + (arq ? '<th class="s-f-c-arquivo" title="Clique no + ou arraste o arquivo para a linha. Vai para a pasta do cliente no Drive.">Arquivo</th>' : '') + th('prazo_iso', 'Prazo') + th('veiculacao_iso', 'Veiculação') + th('responsavel', 'Quem')
     + (extras ? th('tipo_conteudo', 'Tipo') + th('off_audio', 'OFF') + th('prioridade', 'Prioridade') + th('cadastrado_por', 'Cadastrou') + th('criado_em', 'Quando') : '');
   const fil = (id, rotulo, n, tom) => `<button type="button" role="radio" aria-checked="${pv2GruposFiltro === id}" onclick="pv2GruposFiltrar('${id}')">${rotulo} <b${tom && n ? ` class="${tom}"` : ''}>${n}</b></button>`;
   const editavel = typeof grupoEditavelNaTela === 'function' && grupoEditavelNaTela(quadro, grupo.id);
@@ -3014,7 +3105,7 @@ function pv2GruposHtml({ grupos, quadro, base = null, semFiltro = null }) {
     || pv2GruposDataLigada() || (typeof selectedPersonIds !== 'undefined' && selectedPersonIds.size > 0) || (typeof filtroCarteira !== 'undefined' && filtroCarteira !== 'all');
   const corpo = !grupo.itens.length ? `<p class="d3v-estado"><b>Nenhuma peça neste grupo.</b>${algumFiltro ? (String(buscaClienteConteudos || '').trim() ? 'A busca não encontrou nada aqui.' : 'Os filtros não acharam nada aqui.') : 'Use o + para cadastrar a primeira.'}</p>`
     : !recorte.length ? `<p class="d3v-estado"><b>${pv2GruposStatus && doFiltro.length ? `Nenhuma peça em ${safeText(pv2GruposStatus)} neste recorte.` : pv2GruposFiltro === 'semdono' ? 'Todas as peças deste grupo têm responsável.' : 'Nenhuma peça vencida neste grupo.'}</b></p>`
-    : `<div class="d3m-a-g-rola"><table class="d3m-a-g-tab grupo-tabela s-f-cols${extras ? ' larga' : ''}${cap ? ' s-f-com-cap' : ''}${comId ? ' s-f-com-id' : ''}"><thead><tr>${cabeca}</tr></thead><tbody>${visiveis.map((i) => pv2GrupoLinha(i, { lote, extras, hoje, cap, comId, comFormato })).join('')}</tbody></table></div>`;
+    : `<div class="d3m-a-g-rola"><table class="d3m-a-g-tab grupo-tabela s-f-cols${extras ? ' larga' : ''}${cap ? ' s-f-com-cap' : ''}${comId ? ' s-f-com-id' : ''}"><thead><tr>${cabeca}</tr></thead><tbody>${visiveis.map((i) => pv2GrupoLinha(i, { lote, extras, hoje, cap, arq, comId, comFormato })).join('')}</tbody></table></div>`;
   // A coluna de consulta: os grupos, a busca, o que esta aba é e o trabalho em lote.
   const mesTxt = (() => { try { return new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(managerCalendarMonthMeta().first); } catch { return ''; } })();
   const linha = `conteúdos por grupo · ${total} ${pv2Pl(total, 'peça', 'peças')}${mesTxt ? ` em ${mesTxt}` : ''} · ${comPecas.length} ${pv2Pl(comPecas.length, 'grupo com peças', 'grupos com peças')}`;
@@ -3027,6 +3118,7 @@ function pv2GruposHtml({ grupos, quadro, base = null, semFiltro = null }) {
       + (SELECIONADAS.size ? pv2Vlin(`<b>Limpar a seleção</b> · ${SELECIONADAS.size} ${pv2Pl(SELECIONADAS.size, 'marcada', 'marcadas')}`, 'limparSelecao()', 'Desmarcar todas (Esc)') : '')
       + pv2Vlin('<b>Exportar a tabela</b>', 'pv2GruposExportar()', 'Baixar a lista deste grupo em planilha (CSV)'));
   pv2Vista.grupos = { linha, lado, exporta: { nome: grupo.nome, itens: recorte } };
+  if (arq && recorte.length) requestAnimationFrame(() => pv2ArqCarregar());
   const opSt = [...contaSt.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'));
   // Os filtros da cabeça (prancha V2-S-Filtros-Demandas): "Status · todos" e "Cliente · todos" abrem o menu; com escolha, o
   // botão fica cheio (tinta) e a escolha aparece num chip que sai no ×, junto da pessoa e da busca.

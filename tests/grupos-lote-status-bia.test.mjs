@@ -25,7 +25,7 @@ function montar() {
     pv2SemDono: (i) => !i.responsavel, atividadeDoDiaConcluida: () => false, managerCalendarMonthMeta: () => ({ first: new Date('2026-11-01T12:00:00Z') }),
     pillEditavel: (i, c) => `<button class="grupo-pill-btn">${i[c] || ''}</button>`, pv2StatusBotao: (i) => `<button class="pv2-st">${i.status}</button>`, pv2Av: () => '', pv2Foto: () => '',
     botaoClientesDoItem: () => '', botaoDePreviaNaLinha: () => '', clientesDoItem: () => ['Cliente'], cadastroDaPeca: () => ({ quem: '', quando: '' }), D3P_MAIS: '+', PV2_IC: { depois: '>', baixo: 'v', ok: 'ok' },
-    renderVisaoDeGrupos: () => { ctx.repintou = (ctx.repintou || 0) + 1; }, repintou: 0,
+    renderVisaoDeGrupos: () => { ctx.repintou = (ctx.repintou || 0) + 1; }, repintou: 0, pv2ArqCelula: () => '+', requestAnimationFrame: () => 0,
   });
   const codigo = [
     linhaDe(gestor, 'let pv2GruposSel = '), linhaDe(gestor, 'let pv2GruposCaptacao = '), linhaDe(gestor, 'let pv2GruposComId = '), linhaDe(gestor, 'const PV2_GRUPOS_EXTRAS = '),
