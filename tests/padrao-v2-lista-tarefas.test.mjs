@@ -28,7 +28,7 @@ test('faixa do guia com os três primeiros passos e Começar, e os quatro númer
 
 test('filtros Hoje, Semana, Todas, Atrasadas e Feitas, a busca e Por status', () => {
   // Todas (13/11/2026) fica entre Semana e Atrasadas: a fila inteira, na ordem.
-  assert.match(tela, /const GRUPOS = \{ hoje: \['Hoje', hojeP, 'Hoje, na ordem'[^\]]*\], semana: \['Semana', semanaP[^\]]*\], todas: \['Todas', naFila, 'Todas, na ordem', 'Nada aberto\.'\], atrasadas: \['Atrasadas', atrasadasP[^\]]*\], feitas: \['Feitas', feitas[^\]]*\] \};/);
+  assert.match(tela, /const GRUPOS = \{ hoje: \['Hoje', hojeP, [^\]]*'Hoje, na ordem'[^\]]*hojeComProximas\], semana: \['Semana', semanaP[^\]]*\], todas: \['Todas', naFila, 'Todas, na ordem', 'Nada aberto\.'\], atrasadas: \['Atrasadas', atrasadasP[^\]]*\], feitas: \['Feitas', feitas[^\]]*\] \};/);
   assert.match(tela, /class="v2t-busca" data-busca-tarefas placeholder="Buscar nas minhas tarefas"/);
   assert.match(tela, /<div class="v2-lista d3h-lista" aria-label="Minha fila">/, "a busca repinta só a lista; fichas e campo ficam fora dela");
   // Prancha V2-Pecas: o botão se chama pelo que faz (agrupa a lista por status).
@@ -68,4 +68,14 @@ test('o CSS entra no fim, com as medidas do quadro e sem forçar nada', () => {
   assert.match(fim, /#vv-hoje \.v2t-fichas \.v2t-ficha\[aria-selected="true"\]\{background:#1F1D1A;color:#FFFFFF/);
   assert.match(fim, /#vv-hoje \.v2t-st\{flex:none;width:150px/);
   assert.match(fim, /#vv-hoje \.v2t-det\{[^}]*margin:0 0 12px 30px;padding:12px 14px;border-radius:14px;background:#F9F8F5\}/);
+});
+
+test('o Hoje nunca fica vazio: com menos de 5 para hoje, completa com as próximas da fila (Paulo, 02/12/2026)', () => {
+  const tela = js;
+  assert.match(tela, /const HOJE_MINIMO = 5;/);
+  assert.match(tela, /const adiantarP = hojeP\.length >= HOJE_MINIMO \? \[\] : naFila\.filter\(\(x\) => !hojeP\.includes\(x\) && !\/aprova\|aguard\|cliente\/i\.test/, 'as próximas da fila, sem o que espera outra pessoa');
+  assert.match(tela, /\.slice\(0, HOJE_MINIMO - hojeP\.length\);/, 'só até completar 5');
+  assert.match(tela, /base = mostrar \|\| base0/, 'a lista da aba Hoje mostra as próximas');
+  assert.match(tela, /baseV2 = mostrarV2 \|\| baseV20/, 'e a do módulo também');
+  assert.match(tela, /numD3\(\{ rotulo: 'Para hoje', valor: n0\(deHojeP\.length\)/, 'o número Para hoje continua contando só o de hoje');
 });

@@ -12,7 +12,7 @@ const trecho = (ini, fim) => { const i = mundo.indexOf(ini), j = mundo.indexOf(f
 
 test('as duas linhas (aba do Hoje e módulo do dock) têm quem faz, que abre o editor de responsável, e as duas datas editáveis', () => {
   const hoje = trecho('const linha = (x, rep = false) =>', 'function listaHtml()');
-  const dock = trecho('const linhaV2 = (x, rot) =>', 'const [, baseV2, , vazioV2]');
+  const dock = trecho('const linhaV2 = (x, rot) =>', 'const [, baseV20, , vazioV2');
   for (const [nome, l] of [['Hoje', hoje], ['dock', dock]]) {
     assert.match(l, /<button type="button" class="v2t-dono[^"]*" onclick="openOwnerEditor\(event,'\$\{id\}'\)" \$\{donoRot\(x\)\}>/, `${nome}: quem faz abre openOwnerEditor`);
     assert.ok(l.includes('data-editar-data="prazo" data-peca="${id}"') && l.includes('data-editar-data="veiculacao" data-peca="${id}"'), `${nome}: prazo e veiculação editáveis`);
