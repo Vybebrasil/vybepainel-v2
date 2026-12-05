@@ -938,7 +938,11 @@ export default async function handler(req, res) {
   const corpo = req.body || {};
   const { acao, item } = corpo;
   if (!acao) return res.status(400).json({ error: 'Informe a ação.' });
-  if (acao !== 'criar' && acao !== 'subitem' && !item) return res.status(400).json({ error: 'Informe o item.' });
+  // Ações que não miram uma peça: criar, subitem (a mãe vem em outro campo) e
+  // ler o arquivo. Sem 'arquivadas' aqui, a lista do Arquivo voltava 400 e a
+  // peça removida não tinha por onde voltar pela tela.
+  const SEM_ITEM = new Set(['criar', 'subitem', 'arquivadas']);
+  if (!SEM_ITEM.has(acao) && !item) return res.status(400).json({ error: 'Informe o item.' });
 
   try {
     const sql = database();
