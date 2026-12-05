@@ -9,6 +9,10 @@ import * as P from '../server/planejamentos.js';
 const PROD = 7829537690;
 async function montar(t, { cheios = [] } = {}) {
   const { db, sql } = conexao(); t.after(() => db.close());
+  // O servidor tira o 'hoje' do relógio do banco. As datas abaixo são de dez/2026; sem congelar o dia, a partir de
+  // 05/12/2026 o Prazo de Ouro (03/12) virou passado e o teste quebrou no CI. Fica no dia em que ele foi escrito.
+  await db.exec(`CREATE SCHEMA relogio; CREATE FUNCTION relogio.now() RETURNS timestamptz LANGUAGE sql AS $$ SELECT timestamptz '2026-11-09 12:00:00-03' $$;
+   SET search_path = public, relogio, pg_catalog;`);
   await db.exec(`CREATE TABLE vybe_pessoas(id bigint PRIMARY KEY,nome text,ativo boolean DEFAULT true,email text,monday_user_id text);
    INSERT INTO vybe_pessoas VALUES(1,'Paulo',true,NULL,'1'),(3,'Vinícius',true,NULL,'3'),(51,'Deivid',true,NULL,'51'),(52,'Bia',true,NULL,'52'),(53,'Jady',true,NULL,'53');
    CREATE TABLE vybe_clientes(id bigint PRIMARY KEY,nome text,ativo boolean DEFAULT true,email text,responsavel text,segmento text,nao_e_cliente boolean DEFAULT false);
