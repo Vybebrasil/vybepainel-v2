@@ -11,6 +11,7 @@ import { useSessao } from '../../dados/sessao';
 import { perguntar } from '../../pecas/Confirmar';
 import { Janela } from '../../pecas/Janela';
 import { Logo } from '../../pecas/Logo';
+import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import { baseDaCoordenacao, cargaDoTime, timeDaCoordenacao } from '../../regras/coordenacao.ts';
 import { marcarIntervalo } from '../../regras/demandas.ts';
 import * as F from '../../regras/filaDoPainel.ts';
@@ -40,6 +41,7 @@ export function Fila({ aba, aoAba, acao, doDia, dias, f, aoFechar }: { aba: F.Ab
   const dAcao = useMemo(() => F.dadosDaAcao(acao, motivo, f.modo, hoje), [acao, motivo, f.modo, hoje]);
   const dHoje = useMemo(() => F.dadosDeHoje(doDia, filtroDeHoje, f.modo, hoje, pessoas), [doDia, filtroDeHoje, f.modo, hoje, pessoas]);
   const dados = aba === 'acao' ? dAcao : dHoje, corte = F.cortar(dados.grupos, inteiro);
+  const arquivo = useColunaDeArquivo(corte.grupos.flatMap((g) => g.itens));
   useEffect(() => { setInteiro(false); }, [aba, motivo, filtroDeHoje]);
   const ordemVisivel = corte.grupos.flatMap((g) => g.itens.map((d) => d.id));
   const marcar = (id: string, ligar: boolean, comShift: boolean) => {
@@ -63,7 +65,7 @@ export function Fila({ aba, aoAba, acao, doDia, dias, f, aoFechar }: { aba: F.Ab
     avisar(F.fimDoHeitor(ok, sugestoes.length), { tipo: ok === sugestoes.length ? 'ok' : 'erro', ms: 4200 });
   };
   // Esc fecha a janela, a não ser que um menu esteja na frente.
-  const fechar = () => { if (!document.querySelector('.v3-popover')) aoFechar(); };
+  const fechar = () => { if (!document.querySelector('.v3-popover, .v3-ver')) aoFechar(); };
   if (pecaAberta) return null;
 
   return (
@@ -91,6 +93,7 @@ export function Fila({ aba, aoAba, acao, doDia, dias, f, aoFechar }: { aba: F.Ab
                       <i className="v3-fi-marca" style={cor(COR_DO_MOTIVO[m])} title={d.operational_risk?.reason || F.rotuloDoMotivo(m)} aria-label={F.rotuloDoMotivo(m)} />
                       <Logo nome={d.clientes[0] || '?'} />
                       <button type="button" className="v3-pn-nome" title={`Abrir ${d.nome}`} onClick={() => abrirPeca(d.id)}><b>{titulo(d)}</b><span>{F.apoioDaLinha(d)}</span></button>
+                      {arquivo.celula(d)}
                       <StatusDaLinha d={d} catalogo={statusDe.conteudo} fluxo={fluxos.dados?.fluxo?.boards?.[quadroDe.conteudo]} />
                       <span className="v3-fi-data" data-tom={q.tom || undefined}><b className="v3-num">{diaMes(data) || '—'}</b><small>{q.texto}</small></span>
                     </li>);
@@ -112,6 +115,7 @@ export function Fila({ aba, aoAba, acao, doDia, dias, f, aoFechar }: { aba: F.Ab
           </aside>
         </div>
       </div>
+      {arquivo.janela}
     </Janela>
   );
 }

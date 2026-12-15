@@ -14,6 +14,7 @@ import { useSessao } from '../../dados/sessao';
 import { useVerComo } from '../../dados/verComo';
 import { chega, mola } from '../../motor/movimento';
 import { Numero } from '../../pecas/Numero';
+import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import { ETAPAS, bate, desatualizada, diaMes, etapaDe, grupoDaFolha, grupoDe, montarDia, motivoNoGuia, naOrdemDaFolha, quandoFazer, rankStatus, semFormato, semGrito, voltouComAjuste, type Entrada, type Filtro } from '../../regras/fila.ts';
 import { filaDecidir } from '../../regras/portoes.ts';
 import { pedirStatus } from '../../dados/acoes';
@@ -110,6 +111,8 @@ export default function MinhasTarefas({ ladoDoTopo, subDoTopo, desenho = 'hoje' 
   let sobra = mostrarTudo ? Infinity : corte;
   const visiveis = grupos.map((g) => { const itens = g.itens.slice(0, Math.max(0, sobra)); sobra -= itens.length; return { ...g, total: g.itens.length, itens }; }).filter((g) => g.itens.length);
   const escondidas = base.length - visiveis.reduce((n, g) => n + g.itens.length, 0);
+  // O olhinho e o arquivo em cada linha à vista, na ordem da tela.
+  const arquivo = useColunaDeArquivo((desenho === 'folha' ? base : visiveis.flatMap((g) => g.itens)).map((x) => x.d), { ordem: desenho === 'folha' ? () => [...document.querySelectorAll<HTMLElement>('.v3-fl-linha[data-peca]')].map((e) => e.dataset.peca!) : undefined });
   const naSemanaFora = filtro === 'hoje' ? dia.semana.filter((x) => !dia.listas.hoje.includes(x)).length : 0;
   const info = FILTROS.find((f) => f.id === filtro)!;
   const legenda = filtro === 'hoje' && dia.adiantar.length ? (dia.hojeP.length ? 'Hoje e as próximas, na ordem' : 'Nada para hoje · as próximas, para adiantar') : info.legenda;
@@ -180,7 +183,7 @@ export default function MinhasTarefas({ ladoDoTopo, subDoTopo, desenho = 'hoje' 
     const linhaB = (x: Entrada, rot: [string, string] | null) => {
       const esta = aberta === x.d.id, feita = x.sit === 'concluida', n = etapaDe(x.d), cliente = (x.d.cliente || '').split(',')[0].trim();
       return (
-        <motion.li key={x.d.id} layout="position" className="v3-tf-linha v3-fl-linha" data-aberta={esta ? '' : undefined} data-feita={feita ? '' : undefined} transition={mola.assentar}>
+        <motion.li key={x.d.id} layout="position" className="v3-tf-linha v3-fl-linha" data-peca={x.d.id} data-aberta={esta ? '' : undefined} data-feita={feita ? '' : undefined} transition={mola.assentar}>
           <div className="v3-fl-lin">
             <span className="v3-tf-quando" data-tom={rot?.[1] || undefined}>{rot?.[0] || ''}</span>
             <Logo nome={cliente} />
@@ -188,6 +191,7 @@ export default function MinhasTarefas({ ladoDoTopo, subDoTopo, desenho = 'hoje' 
               {cliente ? <><b>{cliente}</b> · {x.d.formato ? `${x.d.formato}, ` : ''}{semFormato(x.d)}</> : <b>{x.d.formato ? `${x.d.formato}, ` : ''}{semFormato(x.d)}</b>}{varios && x.quem.length ? <em> · {x.quem.join(', ')}</em> : null}
             </button>
             <span className="v3-fl-trilha" role="img" aria-label={n >= 5 ? 'Publicada' : `Etapa de agora: ${ETAPAS[n]}`} title={`${n >= 5 ? 'Publicada' : `Etapa de agora: ${ETAPAS[n]}`} (pelo status da peça)`}>{ETAPAS.map((e, k) => <i key={e} data-ok={k < n ? '' : undefined} data-vez={k === n ? '' : undefined} />)}</span>
+            {arquivo.celula(x.d)}
             <StatusDaLinha d={x.d} catalogo={statusDe[x.d.origem]} fluxo={fluxos.dados?.fluxo?.boards?.[quadroDe[x.d.origem]]} somente={feita} />
             <span className="v3-tf-datas"><DataDaLinha d={x.d} campo="prazo" hoje={hoje} somente={feita} /><DataDaLinha d={x.d} campo="veiculacao" hoje={hoje} somente={feita} /></span>
             <DonoDaLinha d={x.d} pessoas={pessoas} somente={feita} />
@@ -214,7 +218,7 @@ export default function MinhasTarefas({ ladoDoTopo, subDoTopo, desenho = 'hoje' 
     let anterior = '';
     return (
       <div className="v3-fl">
-        {diaDe}
+        {diaDe}{arquivo.janela}
         {subDoTopo && createPortal(<> · {dia.hojeP.length} para hoje{dia.atrasadas.length ? `, ${plural(dia.atrasadas.length, 'atrasada', 'atrasadas')}` : ''}</>, subDoTopo)}
         {erro && <div className="v3-falha" role="alert">Não deu para atualizar: {erro.message} Mostrando a última leitura.<button type="button" className="v3-botao" onClick={recarregar}>Tentar de novo</button></div>}
         <motion.section className="v3-folha v3-fl-folha" variants={chega} aria-label={varios ? 'Tarefas do dia' : 'Minhas tarefas'}>
@@ -229,7 +233,7 @@ export default function MinhasTarefas({ ladoDoTopo, subDoTopo, desenho = 'hoje' 
             </div>
             <button type="button" className="v3-ficha" role="switch" aria-checked={porStatus} aria-pressed={porStatus} title="Agrupar a lista por status" onClick={alternarStatus}>Por status</button>
           </div>
-          <div className="v3-fl-cols" aria-hidden="true"><span /><span /><span>Cliente e peça</span><span>Briefing até publicar</span><span>Status</span><span>Prazo · veic.</span><span>Quem</span></div>
+          <div className="v3-fl-cols" aria-hidden="true"><span /><span /><span>Cliente e peça</span><span>Briefing até publicar</span><span>Arquivo</span><span>Status</span><span>Prazo · veic.</span><span>Quem</span></div>
           <div className="v3-fl-lista" aria-label="Minha fila">
             {!ordenada.length ? <div className="v3-vazio"><b>{busca ? 'Nada com esse texto neste filtro.' : info.vazio}</b>{!busca && <span>{filtro === 'hoje' && dia.semana.length ? 'O que vem na semana está em Semana.' : 'Quando uma peça entrar na sua fila, ela aparece aqui na ordem do dia.'}</span>}</div>
               : porStatusB ? porStatusB.map(([st, l]) => <section key={st} className="v3-tf-grupo"><h3 style={cor(l[0].d.status_color)}><i aria-hidden="true" />{st}<span className="v3-num">{l.length}</span></h3><ul>{l.map((x) => linhaB(x, null))}</ul></section>)
@@ -336,6 +340,7 @@ export default function MinhasTarefas({ ladoDoTopo, subDoTopo, desenho = 'hoje' 
                                 <button type="button" className="v3-tf-bolinha" disabled={feita} data-ok={feita ? '' : undefined} aria-label={`Concluir: ${x.d.nome}`} title={feita ? 'Concluída' : 'Concluir'} onClick={() => concluir(x.d)} />
                                 <Logo nome={x.d.cliente} />
                                 <button type="button" className="v3-tf-nome" aria-expanded={esta} onClick={() => setAberta(esta ? '' : x.d.id)}><b>{x.d.cliente || 'Sem cliente'}</b> · {semGrito(x.d.nome)}{doDia.length > 1 && x.quem.length ? <em> · {x.quem.join(', ')}</em> : null}</button>
+                                {arquivo.celula(x.d)}
                                 <StatusDaLinha d={x.d} catalogo={statusDe[x.d.origem]} fluxo={fluxos.dados?.fluxo?.boards?.[quadroDe[x.d.origem]]} somente={feita} />
                                 <span className="v3-tf-datas"><DataDaLinha d={x.d} campo="prazo" hoje={hoje} somente={feita} /><DataDaLinha d={x.d} campo="veiculacao" hoje={hoje} somente={feita} /></span>
                                 <DonoDaLinha d={x.d} pessoas={pessoas} somente={feita} />
@@ -410,6 +415,7 @@ export default function MinhasTarefas({ ladoDoTopo, subDoTopo, desenho = 'hoje' 
       </aside>
       <Consulta hoje={hoje} nome={doDia[0]?.nome || sessao?.nome || ''} time={pessoas.map((p) => p.nome)} minis={{ hoje: dia.hojeP.length, amanha: dia.amanha.length, semana: dia.semana.length }} aoFiltrar={trocarFiltro} aprovacoes={aprovacoes} semPessoais={vendo} />
       </motion.div>
+      {arquivo.janela}
     </div>
   );
 }

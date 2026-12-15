@@ -7,6 +7,7 @@ import { abrirCadastro } from '../../casca/criarEstado';
 import { irPara } from '../../casca/rota';
 import { usePecas } from '../../dados/pecas';
 import { chega } from '../../motor/movimento';
+import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import * as C from '../../regras/clientes.ts';
 import { marcarIntervalo } from '../../regras/demandas.ts';
 import * as F from '../../regras/fichaCliente.ts';
@@ -23,6 +24,7 @@ export function Operacao({ l, itens, hoje, qual }: { l: C.Linha; itens: Peca[]; 
   // Trocar de cliente ou de aba começa limpo: o recorte e as marcadas não passam de um para o outro.
   useEffect(() => { setRecorte('todas'); setJuntos(false); setConcluidos(false); setMarcadas([]); }, [l.nome, qual]);
   const A = F.abaConteudo(itens, hoje, recorte, juntos), D = F.abaDemandas(itens, l.nome, concluidos), lista = qual === 'conteudo' ? A.lista : D.lista, ids = lista.map((p) => p.id), selecionadas = lista.filter((p) => marcadas.includes(p.id));
+  const arquivo = useColunaDeArquivo(lista);
   const V = F.vencidasDaConta(itens, hoje), M = F.mateus(l, V, hoje), vazio = qual === 'conteudo' ? A.vazio : D.vazio, doStatus = recorte.startsWith('status:') ? recorte.slice(7) : '';
   const marcar = (id: string, sim: boolean, shift: boolean) => { setMarcadas((m) => (shift && ultima.current ? marcarIntervalo(ids, m, ultima.current, id, sim) : sim ? [...new Set([...m, id])] : m.filter((x) => x !== id))); ultima.current = id; };
   const reagendar = () => { setRecorte('vencidas'); setJuntos(false); setMarcadas(A.vencidas); };
@@ -35,11 +37,12 @@ export function Operacao({ l, itens, hoje, qual }: { l: C.Linha; itens: Peca[]; 
           : <span role="radiogroup" aria-label="Mostrar" className="v3-fo-fichas"><button type="button" role="radio" className="v3-ficha" aria-checked={!concluidos} onClick={() => setConcluidos(false)}>Abertos <b className="v3-num">{D.abertos}</b></button><button type="button" role="radio" className="v3-ficha" aria-checked={concluidos} onClick={() => setConcluidos(true)}>Concluídos <b className="v3-num">{D.concluidos}</b></button></span>}</div></div>
       {!lista.length ? <div className="v3-vazio"><b>{vazio[0]}</b>{vazio[1] && <span>{vazio[1]}</span>}{qual === 'conteudo' ? recorte !== 'todas' && <button type="button" className="v3-botao" onClick={() => setRecorte('todas')}>Ver todos</button> : !concluidos && <button type="button" className="v3-botao" onClick={() => abrirCadastro({ board: 'demandas', client: l.nome })}>Nova demanda</button>}</div> : (
         <div className="v3-cl-oplista" role="table" aria-label={qual === 'conteudo' ? 'Conteúdos' : 'Pedidos'}>
-          <div className="v3-cl-oplin v3-cl-opcab" aria-hidden="true"><span /><span>Tipo</span><span>{qual === 'conteudo' ? 'Conteúdo' : 'Pedido'}</span><span>Status</span><span>Prazo</span><span>{qual === 'conteudo' ? 'Veiculação' : 'Conclusão'}</span><span>Quem</span></div>
+          <div className="v3-cl-oplin v3-cl-opcab" aria-hidden="true"><span /><span>Tipo</span><span>{qual === 'conteudo' ? 'Conteúdo' : 'Pedido'}</span><span>Arquivo</span><span>Status</span><span>Prazo</span><span>{qual === 'conteudo' ? 'Veiculação' : 'Conclusão'}</span><span>Quem</span></div>
           {lista.map((p) => { const [tipo, titulo] = F.partir(p), marcada = marcadas.includes(p.id); return (
             <div key={p.id} className="v3-cl-oplin" role="row" data-marcada={marcada || undefined}>
               <input type="checkbox" checked={marcada} aria-label={`Selecionar ${p.nome}`} onChange={() => undefined} onClick={(e) => marcar(p.id, !marcada, e.shiftKey)} />
               <small>{tipo}</small><button type="button" className="v3-cl-optitulo" title={`Abrir ${p.nome}`} onClick={() => abrirPeca(p.id)}>{titulo}</button>
+              {arquivo.celula(p)}
               <StatusDaLinha d={p} catalogo={statusDe[origem]} fluxo={fluxo!} />
               <span title="Prazo de produção"><DataDaLinha d={p} campo="prazo" hoje={hoje} semRotulo /></span><span title={qual === 'conteudo' ? 'Data de veiculação' : 'Data de conclusão'}><DataDaLinha d={p} campo="veiculacao" hoje={hoje} semRotulo /></span>
               <DonoDaLinha d={p} pessoas={pessoas} />
@@ -63,5 +66,6 @@ export function Operacao({ l, itens, hoje, qual }: { l: C.Linha; itens: Peca[]; 
         <section className="v3-folha v3-cq-bloco" aria-label="Abrir"><header><h2>Abrir</h2></header><button type="button" className="v3-cq-item" onClick={() => irPara('demandas')}><span><b>Todas as demandas</b></span><small>da agência</small></button><button type="button" className="v3-cq-item" onClick={() => irPara('projetos')}><span><b>Projetos pontuais</b></span></button></section>
       </>)}
     </motion.aside>
+    {arquivo.janela}
   </>);
 }

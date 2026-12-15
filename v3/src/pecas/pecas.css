@@ -132,5 +132,4 @@
   .v3-fluxo-lista small, .v3-fluxo-lista em { color: var(--d3-rotulo); font-style: normal; }
   .v3-fluxo-lista select { height: 28px; border-radius: 6px; border: 1px solid transparent; background: var(--d3-veu); color: var(--d3-tinta); font: 600 var(--d3-fs-apoio) var(--v3-fonte); padding: 0 6px; min-width: 0; }
   .v3-fluxo-lista option { background: var(--d3-cartao); color: var(--d3-tinta); }
-  img.v3-tf-foto { object-fit: cover; }
 }

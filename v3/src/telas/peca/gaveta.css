@@ -17,8 +17,6 @@
   .v3-gv-objetivo { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--d3-fume-escuro); margin-left: auto; }
   .v3-gv-objetivo button { height: 22px; padding: 0 9px; border-radius: 999px; font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-fume-apagado); }
   .v3-gv-objetivo button[aria-checked='true'] { background: var(--d3-fume-texto); color: var(--d3-fume-contra); }
-  .v3-gv-previa { display: grid; place-items: center; min-height: 320px; outline: none; }
-  .v3-gv-previa img { max-width: 100%; max-height: min(68dvh, 720px); border-radius: 7px; display: block; }
   .v3-gv-minis button { display: grid; gap: 4px; font-size: var(--d3-fs-mini); color: var(--d3-rotulo); text-align: left; }
   .v3-gv-arquivos li > button { border-radius: 6px; overflow: hidden; }
   .v3-gv-ficha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; }
@@ -33,6 +31,12 @@
   .v3-gv-bloco h3 { font: 600 var(--d3-fs-mini) var(--v3-fonte); letter-spacing: .04em; text-transform: uppercase; color: var(--d3-rotulo); }
   .v3-gv-bloco > header small { font-size: var(--d3-fs-mini); color: var(--d3-rotulo); }
   .v3-gv-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .v3-gv-brief { text-align: left; border-radius: 6px; } .v3-gv-brief:hover { background: var(--d3-veu); } .v3-gv-brief-abrir { justify-self: start; }
+  .v3-br { display: grid; gap: 18px; font-size: var(--d3-fs-texto); line-height: 1.5; user-select: text; } .v3-br section { display: grid; gap: 6px; }
+  .v3-br header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--d3-divisa); } .v3-br h3 { font-weight: 600; color: var(--d3-tinta); } .v3-br h4 { font-weight: 600; margin-top: 6px; color: var(--d3-tinta); }
+  .v3-br p { overflow-wrap: anywhere; color: var(--d3-texto2); } .v3-br p b { font-weight: 600; color: var(--d3-tinta); } .v3-br a { color: var(--d3-acao-texto); font-weight: 600; }
+  .v3-br p[data-tipo='item'] { padding-left: 14px; position: relative; } .v3-br p[data-tipo='item']::before { content: '•'; position: absolute; left: 2px; color: var(--d3-rotulo); }
+  .v3-br-arte { padding: 10px 12px; border-radius: 6px; background: var(--d3-veu); } .v3-br-arte small { font-size: var(--d3-fs-mini); color: var(--d3-rotulo); } .v3-br-arte pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--d3-tinta); }
   .v3-gv-texto a { color: var(--d3-acao-texto); font-weight: 600; }
   .v3-gv-vazio, .v3-gv-nota { font-size: var(--d3-fs-apoio); color: var(--d3-rotulo); }
   .v3-gv-acoes { display: flex; justify-content: flex-end; gap: 6px; }

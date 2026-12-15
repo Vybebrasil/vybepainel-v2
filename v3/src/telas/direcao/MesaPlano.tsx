@@ -6,10 +6,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { avisar } from '../../casca/avisos';
 import { mensagemDe } from '../../dados/acoes';
-import { useConsulta } from '../../dados/api';
-import { enviarArquivo, recusaDoEnvio } from '../../dados/arquivos';
 import { ajustarPeca, atualizarPecas, gravarNaPeca, usePecas } from '../../dados/pecas';
 import { Janela } from '../../pecas/Janela';
+import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import { marcarIntervalo } from '../../regras/demandas.ts';
 import { semGrito, type Peca } from '../../regras/fila.ts';
 import * as G from '../../regras/grupos.ts';
@@ -48,29 +47,15 @@ export function MesaPlano({ pessoa, referencia, hoje, aoFechar }: { pessoa: stri
   const marcar = (id: string, ligar: boolean, comShift: boolean) => { const antes = ultima.current; ultima.current = id; const ordemVisivel = lista.map((d) => d.id);
     setMarcadas((m) => (comShift && antes && ordemVisivel.includes(antes) ? marcarIntervalo(ordemVisivel, m, antes, id, ligar) : ligar ? [...new Set([...m, id])] : m.filter((x) => x !== id))); };
   // Esc em dois passos: com peças marcadas, o primeiro limpa a seleção; o seguinte fecha a mesa.
-  const fechar = useCallback(() => aoFechar(), [aoFechar]);
+  const fechar = useCallback(() => { if (!document.querySelector('.v3-ver')) aoFechar(); }, [aoFechar]);
   useEffect(() => {
     if (!marcadas.length || arrumar || pecaAberta) return;
-    const tecla = (e: KeyboardEvent) => { if (e.key !== 'Escape' || (e.target as HTMLElement)?.matches?.('input, textarea, select')) return; e.stopImmediatePropagation(); e.preventDefault(); avisar(M.selecaoLimpa(marcadas.length), { tipo: 'info', ms: 3000 }); setMarcadas([]); };
+    const tecla = (e: KeyboardEvent) => { if (e.key !== 'Escape' || document.querySelector('.v3-ver') || (e.target as HTMLElement)?.matches?.('input, textarea, select')) return; e.stopImmediatePropagation(); e.preventDefault(); avisar(M.selecaoLimpa(marcadas.length), { tipo: 'info', ms: 3000 }); setMarcadas([]); };
     addEventListener('keydown', tecla, true); return () => removeEventListener('keydown', tecla, true);
   }, [marcadas.length, arrumar, pecaAberta]);
 
-  // A coluna Arquivo: as miniaturas num pedido só; enviar pelo "+".
-  const idsDosArquivos = lista.slice(0, G.ARQUIVOS_POR_PEDIDO).map((d) => d.id).join(',');
-  const arquivos = useConsulta<{ itens?: Record<string, G.ArquivoDaLinha> }>(idsDosArquivos ? `/api/painel?area=arquivos&itens=${encodeURIComponent(idsDosArquivos)}` : null, { validade: 5 * 60_000 });
-  const [enviando, setEnviando] = useState<Record<string, string>>({});
-  const enviarPara = async (d: Peca, escolhidos: File[]) => {
-    if (!escolhidos.length || enviando[d.id]) return; const foram: string[] = [], falhas: { nome: string; motivo: string }[] = [];
-    for (const [i, a] of escolhidos.entries()) {
-      const recusa = recusaDoEnvio(a); if (recusa) { falhas.push({ nome: a.name, motivo: recusa }); continue; }
-      setEnviando((x) => ({ ...x, [d.id]: G.andamentoDoEnvio(i, escolhidos.length) }));
-      try { await enviarArquivo(d.id, a, (pct) => setEnviando((x) => ({ ...x, [d.id]: G.andamentoDoEnvio(i, escolhidos.length, pct) }))); foram.push(a.name); } catch (e) { falhas.push({ nome: a.name, motivo: mensagemDe(e) }); }
-    }
-    setEnviando((x) => { const y = { ...x }; delete y[d.id]; return y; });
-    if (foram.length) { avisar(G.avisoDoEnvio(foram), { ms: 6000 }); arquivos.recarregar(); }
-    if (falhas.length) avisar(G.avisoDaFalhaDoEnvio(falhas), { tipo: 'erro', ms: 10000 });
-  };
-  const escolherArquivo = (d: Peca) => { const campo = document.createElement('input'); campo.type = 'file'; campo.multiple = true; campo.hidden = true; campo.accept = 'image/png,image/jpeg,image/webp,application/pdf'; campo.onchange = () => { void enviarPara(d, [...(campo.files || [])]); campo.remove(); }; document.body.appendChild(campo); campo.click(); };
+  // A coluna Arquivo: o olhinho, a miniatura e o envio.
+  const arquivo = useColunaDeArquivo(lista);
 
   // Aplicar a proposta: uma peça por vez, com o andamento; quem falhou é dito pelo nome (no sistema atual, não).
   const aplicar = async () => {
@@ -141,7 +126,7 @@ export function MesaPlano({ pessoa, referencia, hoje, aoFechar }: { pessoa: stri
               <span><input type="checkbox" checked={todasMarcadas} aria-label={`Marcar as ${lista.length} visíveis`} title={`${todasMarcadas ? 'Desmarcar' : 'Marcar'} as ${lista.length} visíveis`} onChange={() => setMarcadas(todasMarcadas ? [] : lista.map((d) => d.id))} /></span>
               <span>#</span><span>Demanda / cliente</span><span>Responsável</span><span>Veiculação</span><span>Prazo</span><span>Formato</span><span>Status</span><span>Prioridade</span><span>Arquivo</span><span />
             </div>
-            {lista.map((d, i) => { const m = M.margem(d, hoje), marcada = marcadas.includes(d.id), esc = R.escalada(d, referencia, hoje), info = arquivos.dados?.itens?.[d.id], sabe = Boolean(arquivos.dados) || Boolean(arquivos.erro), q = Number(info?.total) || 1, sol = d.origem === 'solicitacao'; return (
+            {lista.map((d, i) => { const m = M.margem(d, hoje), marcada = marcadas.includes(d.id), esc = R.escalada(d, referencia, hoje), sol = d.origem === 'solicitacao'; return (
               <div key={d.id} className="v3-mp-lin" role="row" data-marcada={marcada ? '' : undefined}>
                 <span><input type="checkbox" checked={marcada} aria-label={`Marcar ${d.nome || 'atividade'}`} onChange={() => undefined} onClick={(e) => marcar(d.id, !marcada, e.shiftKey)} /></span>
                 <span className="v3-num">{String(i + 1).padStart(2, '0')}</span>
@@ -152,9 +137,7 @@ export function MesaPlano({ pessoa, referencia, hoje, aoFechar }: { pessoa: stri
                 <span data-rotulo="Formato">{R.formatoDe(d)}</span>
                 <span data-rotulo="Status"><StatusDaLinha d={d} catalogo={statusDe[d.origem]} fluxo={fluxos.dados?.fluxo?.boards?.[quadroDe[d.origem]]} />{esc.rotulo && <em data-tom="perigo">{esc.rotulo.toLowerCase()}</em>}</span>
                 <span data-rotulo="Prioridade">{d.prioridade || '—'}</span>
-                <span data-rotulo="Arquivo" className="v3-gr-arq">{enviando[d.id] ? <em title="Enviando…">{enviando[d.id]}</em> : !sabe ? <em title="Conferindo os arquivos…">·</em> : (<>
-                  {info && (info.thumb ? <a href={String(info.abrir || info.thumb)} target="_blank" rel="noopener noreferrer" title={G.dicaDoArquivo(info)}><img src={String(info.thumb)} alt="" loading="lazy" />{q > 1 && <i>{q}</i>}</a> : <button type="button" className="v3-gr-arq-sem" title={G.dicaDoArquivo(info)} onClick={() => abrirPeca(d.id)}>{q}</button>)}
-                  <button type="button" className="v3-gr-arq-mais" aria-label="Enviar arquivo" title={G.DICA_DE_ENVIAR} onClick={() => escolherArquivo(d)}>+</button></>)}</span>
+                <span data-rotulo="Arquivo">{arquivo.celula(d, true)}</span>
                 <button type="button" className="v3-dm-link" onClick={() => abrirPeca(d.id)}>Contexto</button>
               </div>); })}
           </div>)}
@@ -162,6 +145,7 @@ export function MesaPlano({ pessoa, referencia, hoje, aoFechar }: { pessoa: stri
         {(['conteudo', 'solicitacao'] as const).map((origem) => { const dela = escolhidas.filter((d) => d.origem === origem); return dela.length ? (
           <Lote key={origem} quadro={origem} itens={dela} catalogo={statusDe[origem]} pessoas={pessoas} opcoes={opcoesDe[origem]} {...(origem === 'conteudo' ? { grupos: G.ORDEM_DOS_GRUPOS, captacoes: captacaoDe } : {})} aoLimpar={() => setMarcadas((m) => m.filter((id) => !dela.some((d) => d.id === id)))} />) : null; })}
       </div>
+      {arquivo.janela}
     </Janela>
   );
 }

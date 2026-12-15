@@ -40,7 +40,7 @@
   .v3-popover-item[data-vazio] { opacity: .5; }
 
   /* A lista: caixa de marcar, logo, demanda, status, prazo e tarefas. */
-  .v3-dm-cols, .v3-dm-lin { display: grid; grid-template-columns: 18px 28px minmax(0, 1fr) 176px 92px 62px; align-items: center; gap: 10px; }
+  .v3-dm-cols, .v3-dm-lin { display: grid; grid-template-columns: 18px 28px minmax(0, 1fr) 92px 176px 92px 62px; align-items: center; gap: 10px; }
   .v3-dm-cols { padding: 0 6px 6px; border-bottom: 1px solid var(--d3-divisa); font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); }
   .v3-dm-lin { padding: 5px 6px; border-radius: 7px; font-size: var(--d3-fs-texto); transition: background var(--d3-mov-rapido) var(--d3-curva); }
   .v3-dm-lin:hover { background: var(--d3-veu); }
@@ -139,7 +139,7 @@
   @media (max-width: 900px) {
     .v3-dm-cols { display: none; }
     .v3-dm-lin { grid-template-columns: 18px 28px minmax(0, 1fr) auto; row-gap: 4px; }
-    .v3-dm-lin > .v3-dm-nome { grid-column: 3 / -1; } .v3-dm-lin > .v3-tf-status { grid-column: 3; } .v3-dm-lin > .v3-tf-datas { grid-column: 4; }
+    .v3-dm-lin > .v3-dm-nome { grid-column: 3 / -1; } .v3-dm-lin > .v3-tf-status { grid-column: 3; } .v3-dm-lin > .v3-tf-datas { grid-column: 4; } .v3-dm-lin > .v3-arq { grid-column: 3; grid-row: 3; }
     .v3-dm-tarefas { display: none; }
     .v3-dm-mais { padding-left: 44px; }
     .v3-dm-topo .v3-hoje-topo-lado { width: 100%; } .v3-dm-busca { flex: 1 1 100%; width: auto; }

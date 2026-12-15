@@ -16,6 +16,7 @@ import { useHoje } from '../../dados/relogio';
 import { cascata, chega, mola } from '../../motor/movimento';
 import { Logo } from '../../pecas/Logo';
 import { Popover } from '../../pecas/Popover';
+import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import { ROTULO_CARTEIRA, criarCarteira, naCarteira, statusDoFiltro, type Carteira } from '../../regras/demandas.ts';
 import type { Peca } from '../../regras/fila.ts';
 import { somarDias } from '../../regras/fila.ts';
@@ -124,6 +125,9 @@ export default function Painel() {
     setMarcadas((m) => (comShift && antes ? marcarIntervalo(ordemVisivel.current, m, antes, id, ligar) : ligar ? [...new Set([...m, id])] : m.filter((x) => x !== id)));
   };
   ordemVisivel.current = [];
+  // O olhinho e a coluna Arquivo: do dia aberto, ou das peças "Por cliente". A grade não tem a coluna (só o "Ver a arte").
+  const comArquivo = vista !== 'semana' ? [] : porCliente ? cartoes.flatMap((c) => c.itens) : desenho === 'dia' ? R.listaDaAba(doDia(escolhido), aba === 'pendencias' ? pendencias(escolhido) : [], aba) : [];
+  const arquivo = useColunaDeArquivo(comArquivo, { ordem: () => (porCliente ? comArquivo.map((d) => d.id) : [...ordemVisivel.current]) });
   const catalogo = (d: Peca) => statusDe[d.origem], fluxo = (d: Peca) => fluxos.dados?.fluxo?.boards?.[quadroDe[d.origem]];
   const irParaHoje = () => { setRef(hoje); setDia(hoje); };
 
@@ -157,6 +161,7 @@ export default function Painel() {
             <b>{R.clienteDoCartao(d)}</b><span>{R.titulo(d)}</span>
           </button>
           <span className="v3-fl-trilha" role="img" aria-label={R.rotuloDaEtapa(d)} title={R.rotuloDaEtapa(d)}>{nomes.map((e, k) => <i key={e} data-ok={k < etapa ? '' : undefined} data-vez={k === etapa ? '' : undefined} />)}</span>
+          {!compacto && arquivo.celula(d)}
           <StatusDaLinha d={d} catalogo={catalogo(d)} fluxo={fluxo(d)} />
           <span className="v3-pn-quando" data-tom={q.tom || undefined} title={q.dica}>{q.texto}</span>
           <DonoDaLinha d={d} pessoas={pessoas} />
@@ -169,6 +174,7 @@ export default function Painel() {
                 <p>{R.datasDoCartao(d)}{d.captacao ? ` · ${d.captacao}` : ''}</p>
                 <span className="v3-tf-mais-acoes">
                   {R.aceitaHora(d) && <label className="v3-pn-publica">Publica às<input type="time" step={900} defaultValue={hora || ''} key={hora || ''} aria-label="Hora de publicação (opcional)" onBlur={(e) => void gravarHora(d, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>}
+                  <button type="button" className="v3-ficha" onClick={() => arquivo.ver(d.id)}>Ver a arte</button>
                   <button type="button" className="v3-ficha" aria-pressed="true" onClick={() => abrirPeca(d.id)}>{R.ehSolicitacao(d) ? 'Abrir a solicitação' : 'Abrir a peça'}</button>
                 </span>
               </div>
@@ -258,7 +264,7 @@ export default function Painel() {
             </>)}
           </Menu>
         </div>
-        {desenho === 'dia' && !porCliente && <div className="v3-pn-cols" aria-hidden="true"><span /><span>Publica</span><span /><span>Cliente e peça</span><span>Briefing até publicar</span><span>Status</span><span /><span>Quem</span></div>}
+        {desenho === 'dia' && !porCliente && <div className="v3-pn-cols" aria-hidden="true"><span /><span>Publica</span><span /><span>Cliente e peça</span><span>Briefing até publicar</span><span>Arquivo</span><span>Status</span><span /><span>Quem</span></div>}
         <div className="v3-pn-corpo" data-desenho={porCliente ? 'cliente' : desenho}>
           {!pronto && !erro ? <div className="v3-vazio"><b>Carregando a semana…</b></div>
             : porCliente ? (!cartoes.length ? <div className="v3-vazio"><b>Nenhum conteúdo nesta semana com esse recorte.</b></div> : cartoes.map((c) => (
@@ -270,6 +276,7 @@ export default function Painel() {
                   <li key={d.id} className="v3-pc-lin" data-urgente={l.urgente ? '' : undefined}>
                     <span className="v3-pc-quando">{l.quando}{l.atrasado && <em>Atrasado</em>}</span>
                     <button type="button" className="v3-pn-nome" title={`Abrir ${d.nome}`} onClick={() => abrirPeca(d.id)}><b>{R.titulo(d)}</b>{d.captacao ? <span>{d.captacao}</span> : null}</button>
+                    {arquivo.celula(d)}
                     <StatusDaLinha d={d} catalogo={catalogo(d)} fluxo={fluxo(d)} />
                     <DonoDaLinha d={d} pessoas={pessoas} />
                   </li>); })}</ul>
@@ -313,6 +320,7 @@ export default function Painel() {
         <BlocoDosModos carga={cargaDaSemana} pessoasNoFiltro={f.pessoas} alertas={mesa.alertas} dicaDaMesa={MS.tituloDoBotao(contextoDaMesa, mesa.alertas)} aoMesa={() => { setFila(null); setFechamentoAberto(false); setMesaAberta(true); }} aoReuniao={() => setReuniaoAberta(true)} aoFechamento={() => setFechamentoAberto(true)} aoPessoa={(id) => setF((x) => R.alternarPessoa(x, id))} />
       </motion.aside>
       </>)}
+      {arquivo.janela}
       <AnimatePresence>{mesaAberta && <Mesa key="mesa" dados={mesa} capacidade={capacidadeDaEquipe} ctx={contextoDaMesa} pessoasNoFiltro={f.pessoas} aoPessoa={(id) => setF((x) => R.alternarPessoa(x, id))} aoFechar={() => setMesaAberta(false)} />}</AnimatePresence>
       <AnimatePresence>{reuniao && <Reuniao key="reuniao" dados={reuniao} ctx={contextoDaMesa} abertas={escopoDaMesa.length} aoFechar={() => setReuniaoAberta(false)} />}</AnimatePresence>
       <AnimatePresence>{fechamento && <Fechamento key="fechamento" dados={fechamento} aoFechar={() => setFechamentoAberto(false)} />}</AnimatePresence>
