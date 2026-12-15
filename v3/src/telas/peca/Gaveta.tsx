@@ -15,7 +15,9 @@ import { useHoje } from '../../dados/relogio';
 import { useSessao } from '../../dados/sessao';
 import { mola } from '../../motor/movimento';
 import { perguntar } from '../../pecas/Confirmar';
+import { ImagemGrande, useAdiantar } from '../../pecas/ImagemGrande';
 import { Janela } from '../../pecas/Janela';
+import '../../pecas/arquivos.css';
 import { Popover } from '../../pecas/Popover';
 import { semGrito, type Peca } from '../../regras/fila.ts';
 import { CAMPOS_QUE_DISPARAM_AUTOMACAO, DIAS_NO_ARQUIVO, PRAZO_OURO, camposDaFicha, corpoArquivar, corpoCampoDaFicha, corpoDatas, corpoRestaurar, leituraDoPrazoDeOuro, notaDoPlanejamento, prazoDeOuroDe } from '../../regras/peca.ts';
@@ -96,6 +98,8 @@ function Conteudo({ id, fechar }: { id: string; fechar: () => void }) {
   const [editando, setEditando] = useState<'' | 'titulo' | 'briefing' | 'bruto'>('');
   const [focoPendente, setFocoPendente] = useState<FocoDaPeca>(focoDaPeca());
   const [previa, setPrevia] = useState(-1);
+  // Com a prévia aberta, as outras páginas já vêm buscadas.
+  useAdiantar(previa >= 0 ? (det?.assets || []).map((a) => a.public_url || a.url || '') : [], previa);
   const [progresso, setProgresso] = useState('');
   const [clientesMenu, setClientesMenu] = useState<{ ancora: HTMLElement; opcoes: { id: string; nome: string; selecionado: boolean }[] } | null>(null);
   // O objetivo de cada peça vem do módulo Conteúdo (GET /api/painel?area=conteudo_modulo).
@@ -375,8 +379,8 @@ function Conteudo({ id, fechar }: { id: string; fechar: () => void }) {
     <AnimatePresence>{previa >= 0 && anexos[previa] && (
       <Janela key="previa" titulo={anexos[previa].name || 'Prévia'} sub={`${previa + 1} de ${anexos.length}`} aoFechar={() => setPrevia(-1)} largura={860}
         pe={<><small>← → passam os arquivos</small><button type="button" className="v3-botao" disabled={previa === 0} onClick={() => setPrevia(previa - 1)}>‹ Anterior</button><button type="button" className="v3-botao" disabled={previa >= anexos.length - 1} onClick={() => setPrevia(previa + 1)}>Próximo ›</button><a className="v3-botao" data-tipo="tinta" href={anexos[previa].public_url || anexos[previa].url || '#'} target="_blank" rel="noopener">Abrir ↗</a></>}>
-        <div className="v3-gv-previa" tabIndex={0} data-foco="" onKeyDown={(e) => { if (e.key === 'ArrowLeft' && previa > 0) setPrevia(previa - 1); if (e.key === 'ArrowRight' && previa < anexos.length - 1) setPrevia(previa + 1); }}>
-          {anexos[previa].public_url || anexos[previa].url ? <img src={anexos[previa].public_url || anexos[previa].url || ''} alt={anexos[previa].name || 'arquivo'} /> : <p>Prévia indisponível. Abra o arquivo para conferir.</p>}
+        <div className="v3-ver-midia" data-so="" tabIndex={0} data-foco="" onKeyDown={(e) => { if (e.key === 'ArrowLeft' && previa > 0) setPrevia(previa - 1); if (e.key === 'ArrowRight' && previa < anexos.length - 1) setPrevia(previa + 1); }}>
+          {anexos[previa].public_url || anexos[previa].url ? <ImagemGrande key={anexos[previa].id} src={anexos[previa].public_url || anexos[previa].url || ''} mini={anexos[previa].url_thumbnail || ''} nome={anexos[previa].name || 'arquivo'} /> : <p>Prévia indisponível. Abra o arquivo para conferir.</p>}
         </div>
       </Janela>)}</AnimatePresence>
     <footer className="v3-gv-pe">

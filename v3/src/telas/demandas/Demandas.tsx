@@ -12,6 +12,7 @@ import { useVerComo } from '../../dados/verComo';
 import { cascata, chega, mola } from '../../motor/movimento';
 import { Logo } from '../../pecas/Logo';
 import { Filtro, Opcoes } from '../../pecas/Filtro';
+import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import type { Peca } from '../../regras/fila.ts';
 import * as R from '../../regras/demandas.ts';
 import { DataDaLinha, DonoDaLinha, StatusDaLinha, useFluxos } from '../hoje/Controles';
@@ -68,6 +69,8 @@ export default function Demandas() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [arrumacao, grupos, porStatus, corrida, inteiros]);
 
+  const linhasNaTela = useMemo(() => { const m = new Map(todas.map((d) => [d.id, d])); return ordemVisivel.map((id) => m.get(id)).filter(Boolean) as Peca[]; }, [todas, ordemVisivel]);
+  const arquivo = useColunaDeArquivo(linhasNaTela, { ligado: !prefs.calendario });
   // A seleção vale só para o que ainda existe; Esc limpa quando nada está na frente.
   const selecionadas = useMemo(() => todas.filter((d) => marcadas.includes(d.id)), [todas, marcadas]);
   useEffect(() => {
@@ -91,6 +94,7 @@ export default function Demandas() {
           <button type="button" className="v3-dm-nome" aria-expanded={aberta} title={d.nome} onClick={() => alternarLinha(d.id)}>
             <b>{d.nome}</b>{prefs.id && <em>#{d.id.replace(/^vybe:/, '')}</em>}<small>{R.subDaLinha(d)}</small>
           </button>
+          {arquivo.celula(d)}
           <StatusDaLinha d={d} catalogo={catalogo} fluxo={fluxo} />
           {feita
             ? <span className="v3-tf-datas"><span data-tom={prazo.tom} title={prazo.dica}>{prazo.texto}</span></span>
@@ -198,7 +202,7 @@ export default function Demandas() {
         {calendario ? (
           <Calendario itens={visiveis} modo={f.data} hoje={hoje} mes={mes} dia={diaDoCal} aoDia={setDiaDoCal} />
         ) : (<>
-          <div className="v3-dm-cols" aria-hidden="true"><span /><span /><span>Demanda</span><span>Status</span><span>Prazo</span><span>Tarefas</span></div>
+          <div className="v3-dm-cols" aria-hidden="true"><span /><span /><span>Demanda</span><span>Arquivo</span><span>Status</span><span>Prazo</span><span>Tarefas</span></div>
           <div className="v3-fl-lista v3-dm-lista" aria-label={arrumacao === 'grupos' ? 'Demandas por grupo' : arrumacao === 'status' ? 'Demandas por status' : 'Demandas por urgência'}>
             {!pronto && !erro ? <div className="v3-vazio"><b>Carregando as demandas…</b></div>
               : !visiveis.length && arrumacao !== 'grupos' || (arrumacao === 'grupos' && !visiveis.length && !verVazios) ? (
@@ -255,6 +259,7 @@ export default function Demandas() {
           </section>
         </>)}
       </motion.aside>
+      {arquivo.janela}
     </motion.section>
   );
 }

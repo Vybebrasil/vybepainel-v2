@@ -3,12 +3,17 @@
 // Módulo puro. tests/v3-grupos.test.mjs compara os recortes de data com o sistema atual (painel.gerado.js).
 import type { Peca } from './fila.ts';
 import { somarDias } from './fila.ts';
-import { naCarteira, type Carteira } from './demandas.ts';
+import { GRUPOS_DE_DEMANDAS, naCarteira, type Carteira } from './demandas.ts';
 import { concluida, diaMes, semDono, semanaDe } from './painel.ts';
 
 // Os grupos do quadro de Produção, na ordem da tela (ORDEM_DOS_GRUPOS, vybe-agenda.js:1464). Desconhecido entra no fim.
 export const ORDEM_DOS_GRUPOS: [string, string][] = [['group_title', 'Redação'], ['novo_grupo57911__1', 'Produção ( Foto e Vídeo, à Captar )'], ['novo_grupo__1', 'Design & Edição'], ['novo_grupo22352__1', 'Gestão de publicações'], ['novo_grupo31348__1', 'Finalizados']];
 export const LINHAS_POR_GRUPO = 50;
+// As solicitações de demandas entram na mesma vista, depois dos grupos da Produção (Paulo, 15/12/2026). Elas não têm
+// captação e a data do cliente se chama Conclusão.
+export type Quadro = Peca['origem'];
+const GRUPOS_DO_QUADRO: Record<Quadro, [string, string][]> = { conteudo: ORDEM_DOS_GRUPOS, solicitacao: GRUPOS_DE_DEMANDAS };
+export const nomeDaData = (campo: 'veiculacao_iso' | 'prazo_iso', quadro: Quadro = 'conteudo') => (campo === 'prazo_iso' ? 'Prazo' : quadro === 'solicitacao' ? 'Conclusão' : 'Veiculação');
 const pl = (q: number, um: string, varios: string) => (q === 1 ? um : varios);
 const chave = (s: string) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const preenchido = (v: unknown) => { const s = String(v ?? '').trim(); return s && s !== '—' ? s : ''; };
@@ -53,23 +58,24 @@ const naBusca = (d: Peca, termo: string) => { const t = chave(termo); return !t 
 // A ordem dos filtros: busca → cliente, formato, captação, data → carteira e pessoa. `menos` tira o filtro de um menu,
 // para contar "quantas ficariam com esta opção somada aos outros filtros".
 export type Menu = 'clientes' | 'pessoas' | 'formatos' | 'captacoes' | 'data' | 'carteira';
-export function filtrar(pecas: Peca[], f: Filtros, hoje: string, carteiraDe: (c: string) => string, menos?: Menu): Peca[] {
+export function filtrar(pecas: Peca[], f: Filtros, hoje: string, carteiraDe: (c: string) => string, menos?: Menu, quadro: Quadro = 'conteudo'): Peca[] {
   const cli = new Set(f.clientes.map(chave)), fmt = new Set(f.formatos.map(chave)), cap = new Set(f.captacoes.map(chave));
-  return pecas.filter((d) => d.origem === 'conteudo' && naBusca(d, f.busca)
+  return pecas.filter((d) => d.origem === quadro && naBusca(d, f.busca)
     && (menos === 'clientes' || !cli.size || d.clientes.some((c) => cli.has(chave(c))))
     && (menos === 'formatos' || !fmt.size || fmt.has(chave(formatoDe(d))))
-    && (menos === 'captacoes' || !cap.size || cap.has(chave(captacaoDe(d))))
+    && (menos === 'captacoes' || quadro === 'solicitacao' || !cap.size || cap.has(chave(captacaoDe(d))))
     && (menos === 'data' || naData(d, f.data, hoje))
     && (menos === 'carteira' || naCarteira(d, f.carteira, carteiraDe))
     && (menos === 'pessoas' || !f.pessoas.length || d.responsavel_ids.some((r) => f.pessoas.includes(r))));
 }
-export type Grupo = { id: string; nome: string; itens: Peca[] };
+export type Grupo = { id: string; nome: string; itens: Peca[]; quadro: Quadro };
 // itensPorGrupo (vybe-agenda.js:1519): separa pelo grupo, na ordem do quadro; os desconhecidos no fim, em ordem alfabética.
-export function porGrupo(itens: Peca[], ordem: Ordem, catalogos: Catalogos = {}): Grupo[] {
+export function porGrupo(itens: Peca[], ordem: Ordem, catalogos: Catalogos = {}, quadro: Quadro = 'conteudo'): Grupo[] {
+  const ordemDoQuadro = GRUPOS_DO_QUADRO[quadro];
   const mapa = new Map<string, Peca[]>();
   for (const d of itens) { const id = String(d.grupo_id || ''); if (!mapa.has(id)) mapa.set(id, []); mapa.get(id)!.push(d); }
-  const conhecidos = ORDEM_DOS_GRUPOS.map(([id]) => id), novos = [...mapa.keys()].filter((id) => !conhecidos.includes(id)).sort();
-  return [...conhecidos, ...novos].map((id) => ({ id, nome: ORDEM_DOS_GRUPOS.find(([g]) => g === id)?.[1] || mapa.get(id)?.[0]?.grupo || id || 'Sem grupo', itens: ordenar(mapa.get(id) || [], ordem, catalogos) }));
+  const conhecidos = ordemDoQuadro.map(([id]) => id), novos = [...mapa.keys()].filter((id) => !conhecidos.includes(id)).sort();
+  return [...conhecidos, ...novos].map((id) => ({ id, quadro, nome: ordemDoQuadro.find(([g]) => g === id)?.[1] || mapa.get(id)?.[0]?.grupo || id || 'Sem grupo', itens: ordenar(mapa.get(id) || [], ordem, catalogos) }));
 }
 // Um grupo por vez: o escolhido; se sumiu ou ficou sem peças e nunca foi escolhido, o primeiro com peças.
 export const grupoEscolhido = (grupos: Grupo[], escolhido: string) => grupos.find((g) => g.id === escolhido) || grupos.find((g) => g.itens.length) || grupos[0];
@@ -98,15 +104,15 @@ export const alternar = (lista: string[], v: string) => (lista.some((x) => chave
 
 // Os chips e os rótulos dos botões de filtro.
 export type Chip = { id: string; rotulo: string; tira: (f: Filtros) => Filtros };
-export function chips(f: Filtros, nomeDe: (id: string) => string, rotuloDaCarteira: (c: Carteira) => string): Chip[] {
+export function chips(f: Filtros, nomeDe: (id: string) => string, rotuloDaCarteira: (c: Carteira) => string, quadro: Quadro = 'conteudo'): Chip[] {
   const out: Chip[] = [];
   f.clientes.forEach((c) => out.push({ id: `cli:${c}`, rotulo: `Cliente: ${c}`, tira: (x) => ({ ...x, clientes: x.clientes.filter((y) => y !== c) }) }));
   if (f.status) out.push({ id: 'status', rotulo: `Status: ${f.status}`, tira: (x) => ({ ...x, status: '' }) });
   f.pessoas.forEach((p) => out.push({ id: `pes:${p}`, rotulo: `Pessoa: ${nomeDe(p).split(' ')[0] || 'uma pessoa'}`, tira: (x) => ({ ...x, pessoas: x.pessoas.filter((y) => y !== p) }) }));
   f.formatos.forEach((v) => out.push({ id: `fmt:${v}`, rotulo: `Formato: ${v}`, tira: (x) => ({ ...x, formatos: x.formatos.filter((y) => y !== v) }) }));
-  if (dataLigada(f.data)) out.push({ id: 'data', rotulo: `${NOME_DO_CAMPO[f.data.campo]}: ${rotuloDaData(f.data)}`, tira: (x) => ({ ...x, data: { ...x.data, recorte: '', de: '', ate: '' } }) });
+  if (dataLigada(f.data)) out.push({ id: 'data', rotulo: `${nomeDaData(f.data.campo, quadro)}: ${rotuloDaData(f.data)}`, tira: (x) => ({ ...x, data: { ...x.data, recorte: '', de: '', ate: '' } }) });
   if (f.carteira !== 'all') out.push({ id: 'carteira', rotulo: `Carteira: ${rotuloDaCarteira(f.carteira)}`, tira: (x) => ({ ...x, carteira: 'all' }) });
-  f.captacoes.forEach((v) => out.push({ id: `cap:${v}`, rotulo: `Captação: ${v}`, tira: (x) => ({ ...x, captacoes: x.captacoes.filter((y) => y !== v) }) }));
+  if (quadro === 'conteudo') f.captacoes.forEach((v) => out.push({ id: `cap:${v}`, rotulo: `Captação: ${v}`, tira: (x) => ({ ...x, captacoes: x.captacoes.filter((y) => y !== v) }) }));
   if (f.busca.trim()) out.push({ id: 'busca', rotulo: `Busca: ${f.busca.trim()}`, tira: (x) => ({ ...x, busca: '' }) });
   return out;
 }
@@ -155,9 +161,10 @@ export const tocarNaOrdem = (o: Ordem, campo: string): Ordem => (o.campo === cam
 export type Colunas = { captacao: boolean; arquivo: boolean; formato: boolean; id: boolean; extras: boolean };
 export const COLUNAS_PADRAO: Colunas = { captacao: true, arquivo: true, formato: false, id: false, extras: false };
 export const MENU_DE_COLUNAS: [keyof Colunas, string][] = [['captacao', 'Captação'], ['arquivo', 'Arquivo'], ['formato', 'Formato'], ['id', 'ID'], ['extras', 'Prioridade, quem cadastrou e quando']];
-export const colunasEscondidas = (c: Colunas) => { const l = MENU_DE_COLUNAS.filter(([k]) => !c[k]).map(([, n]) => (n.startsWith('Prioridade') ? 'prioridade e cadastro' : n === 'ID' ? 'ID' : n.toLowerCase())); return l.length ? `${l.length} ${pl(l.length, 'coluna escondida', 'colunas escondidas')}: ${l.join(', ')}` : 'todas as colunas à mostra'; };
+export const colunasEscondidas = (c: Colunas, quadro: Quadro = 'conteudo') => { const l = MENU_DE_COLUNAS.filter(([k]) => !c[k] && (quadro === 'conteudo' || k !== 'captacao')).map(([, n]) => (n.startsWith('Prioridade') ? 'prioridade e cadastro' : n === 'ID' ? 'ID' : n.toLowerCase())); return l.length ? `${l.length} ${pl(l.length, 'coluna escondida', 'colunas escondidas')}: ${l.join(', ')}` : 'todas as colunas à mostra'; };
 export const CABECALHOS: Record<string, string> = { id: 'ID', nome: 'Conteúdo', cliente: 'Cliente', formato: 'Formato', status: 'Status', captacao: 'Captação', arquivo: 'Arquivo', prazo_iso: 'Prazo', veiculacao_iso: 'Veiculação', responsavel: 'Quem', prioridade: 'Prioridade', cadastrado_por: 'Cadastrou', criado_em: 'Quando' };
-export const dicaDaOrdem = (campo: string, o: Ordem) => `Ordenar por ${CABECALHOS[campo]} (${o.campo === campo && !o.desc ? 'maior para menor' : 'menor para maior'})`;
+export const cabecalhoDe = (campo: string, quadro: Quadro = 'conteudo') => (campo === 'veiculacao_iso' ? nomeDaData(campo, quadro) : campo === 'nome' && quadro === 'solicitacao' ? 'Demanda' : CABECALHOS[campo]);
+export const dicaDaOrdem = (campo: string, o: Ordem, quadro: Quadro = 'conteudo') => `Ordenar por ${cabecalhoDe(campo, quadro)} (${o.campo === campo && !o.desc ? 'maior para menor' : 'menor para maior'})`;
 // O conteúdo na linha: com " - ", a parte antes em negrito e o resto depois.
 export const partesDoNome = (nome: string): [string, string] => { const i = nome.indexOf(' - '); return i < 0 ? [nome, ''] : [nome.slice(0, i), nome.slice(i + 3)]; };
 export const quandoCadastrou = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}${iso.length >= 16 ? ` ${iso.slice(11, 16)}` : ''}` : '');
@@ -174,9 +181,10 @@ export const avisoDoEnvio = (foram: string[]) => (foram.length === 1 ? `✓ ${fo
 export const avisoDaFalhaDoEnvio = (falhas: { nome: string; motivo: string }[]) => `Não foi possível enviar: ${falhas.map((f) => `${f.nome}: ${f.motivo}`).join(' · ')}`;
 
 // Textos.
-export const linhaDoTopo = (total: number, comPecas: number) => `conteúdos por grupo · ${total} ${pl(total, 'peça', 'peças')} · ${comPecas} ${pl(comPecas, 'grupo com peças', 'grupos com peças')}`;
-export const contaDoGrupo = (q: number) => `${q} ${pl(q, 'peça', 'peças')}`;
-export function vazio(o: { doGrupo: number; busca: string; filtrando: boolean; recorte: Recorte; status: string }): [string, string?] {
+export const linhaDoTopo = (total: number, comPecas: number, solicitacoes = 0) => `conteúdos por grupo · ${total} ${pl(total, 'peça', 'peças')} · ${comPecas} ${pl(comPecas, 'grupo com peças', 'grupos com peças')}${solicitacoes ? ` · ${contaDoGrupo(solicitacoes, 'solicitacao')}` : ''}`;
+export const contaDoGrupo = (q: number, quadro: Quadro = 'conteudo') => `${q} ${quadro === 'solicitacao' ? pl(q, 'demanda', 'demandas') : pl(q, 'peça', 'peças')}`;
+export function vazio(o: { doGrupo: number; busca: string; filtrando: boolean; recorte: Recorte; status: string; quadro?: Quadro }): [string, string?] {
+  if (o.quadro === 'solicitacao') return [String(vazio({ ...o, quadro: 'conteudo' })[0]).replace(/peças/g, 'demandas').replace(/peça/g, 'demanda'), vazio({ ...o, quadro: 'conteudo' })[1]];
   if (o.status) return [`Nenhuma peça em ${o.status} neste recorte.`];
   if (o.recorte === 'sem') return ['Todas as peças deste grupo têm responsável.'];
   if (o.recorte === 'vencidas') return ['Nenhuma peça vencida neste grupo.'];
@@ -186,12 +194,12 @@ export function vazio(o: { doGrupo: number; busca: string; filtrando: boolean; r
 }
 export const peDaTabela = (aVista: number, recorte: number) => `${aVista} de ${recorte} na lista`;
 export const mostrarMais = (faltam: number) => (faltam === 1 ? 'Mostrar a outra' : `Mostrar as outras ${faltam}`);
-export const marcarOuDesmarcar = (todasMarcadas: boolean, q: number, filtrando: boolean) => `${todasMarcadas ? 'Desmarcar' : 'Marcar'} ${q === 1 ? 'a peça' : `as ${q}`} · ${filtrando ? 'deste filtro' : 'do grupo'}`;
+export const marcarOuDesmarcar = (todasMarcadas: boolean, q: number, filtrando: boolean, quadro: Quadro = 'conteudo') => `${todasMarcadas ? 'Desmarcar' : 'Marcar'} ${q === 1 ? (quadro === 'solicitacao' ? 'a demanda' : 'a peça') : `as ${q}`} · ${filtrando ? 'deste filtro' : 'do grupo'}`;
 
 // Exportar (pv2GruposExportar, :2955): CSV com ";", BOM, o recorte inteiro.
-export function csv(itens: Peca[]): string {
+export function csv(itens: Peca[], quadro: Quadro = 'conteudo'): string {
   const cel = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  return '﻿' + [['ID', 'Conteúdo', 'Cliente', 'Formato', 'Status', 'Prazo', 'Veiculação', 'Responsável'].map(cel).join(';'),
+  return '﻿' + [['ID', cabecalhoDe('nome', quadro), 'Cliente', 'Formato', 'Status', 'Prazo', nomeDaData('veiculacao_iso', quadro), 'Responsável'].map(cel).join(';'),
     ...itens.map((d) => [d.id, d.nome, d.clientes.join(', '), d.formato, d.status, d.prazo_iso, d.veiculacao_iso, d.responsaveis.join(', ')].map(cel).join(';'))].join('\r\n');
 }
 export const nomeDoArquivo = (grupo: string) => `${String(grupo || 'grupo').toLowerCase().replace(/[^a-z0-9à-ú]+/gi, '-')}.csv`;

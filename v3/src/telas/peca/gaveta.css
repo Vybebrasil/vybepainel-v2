@@ -17,8 +17,6 @@
   .v3-gv-objetivo { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--d3-fume-escuro); margin-left: auto; }
   .v3-gv-objetivo button { height: 22px; padding: 0 9px; border-radius: 999px; font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-fume-apagado); }
   .v3-gv-objetivo button[aria-checked='true'] { background: var(--d3-fume-texto); color: var(--d3-fume-contra); }
-  .v3-gv-previa { display: grid; place-items: center; min-height: 320px; outline: none; }
-  .v3-gv-previa img { max-width: 100%; max-height: min(68dvh, 720px); border-radius: 7px; display: block; }
   .v3-gv-minis button { display: grid; gap: 4px; font-size: var(--d3-fs-mini); color: var(--d3-rotulo); text-align: left; }
   .v3-gv-arquivos li > button { border-radius: 6px; overflow: hidden; }
   .v3-gv-ficha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; }

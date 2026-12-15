@@ -232,7 +232,7 @@
 
 @layer telas {
   /* A caixa de marcar do cartão da Semana e a janela da fila. */
-  .v3-pn-cols, .v3-pn-lin { grid-template-columns: 16px 44px 28px minmax(0, 1fr) 76px 168px 78px 96px; }
+  .v3-pn-cols, .v3-pn-lin { grid-template-columns: 16px 44px 28px minmax(0, 1fr) 76px 92px 168px 78px 96px; }
   .v3-pn-marcar { width: 15px; height: 15px; accent-color: var(--d3-tinta); cursor: pointer; opacity: .35; transition: opacity var(--d3-mov-rapido) var(--d3-curva); }
   .v3-pn-lin:hover .v3-pn-marcar, .v3-pn-marcar:checked, .v3-pn-marcar:focus-visible { opacity: 1; }
   .v3-pn-cartao[data-marcada] > .v3-pn-lin { background: var(--d3-veu); box-shadow: inset 2px 0 0 var(--d3-tinta); }
@@ -245,7 +245,7 @@
   .v3-fi-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 14px; min-height: 0; }
   .v3-fi-lista { min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--d3-veu-forte) transparent; }
   .v3-fi-lista ul { margin: 0; padding: 0; list-style: none; }
-  .v3-fi-lin { display: grid; grid-template-columns: 16px 8px 28px minmax(0, 1fr) 170px 110px; align-items: center; gap: 9px; padding: 5px 6px; border-radius: 7px; }
+  .v3-fi-lin { display: grid; grid-template-columns: 16px 8px 28px minmax(0, 1fr) 92px 170px 110px; align-items: center; gap: 9px; padding: 5px 6px; border-radius: 7px; }
   .v3-fi-lin + .v3-fi-lin { box-shadow: 0 -1px 0 var(--d3-divisa); }
   .v3-fi-lin:hover { background: var(--d3-veu); }
   .v3-fi-lin[data-marcada] { background: var(--d3-veu); box-shadow: inset 2px 0 0 var(--d3-tinta); }
@@ -265,10 +265,10 @@
     .v3-pn-lin { grid-template-columns: 16px 28px minmax(0, 1fr) auto; }
     .v3-pn-lin > .v3-pn-marcar { grid-column: 1; grid-row: 1; } .v3-pn-lin > span:has(.v3-tf-foto), .v3-pn-lin > span[title]:nth-of-type(2) { grid-column: 2; }
     .v3-pn-lin > .v3-pn-nome { grid-column: 3; grid-row: 1; } .v3-pn-lin > .v3-tf-quem { grid-column: 4; grid-row: 1; }
-    .v3-pn-lin > .v3-tf-status { grid-column: 3; grid-row: 2; } .v3-pn-lin > .v3-pn-quando { grid-column: 4; grid-row: 2; }
+    .v3-pn-lin > .v3-tf-status { grid-column: 3; grid-row: 2; } .v3-pn-lin > .v3-pn-quando { grid-column: 4; grid-row: 2; } .v3-pn-lin > .v3-arq { grid-column: 3 / -1; grid-row: 3; }
     .v3-fi-corpo { grid-template-columns: minmax(0, 1fr); } .v3-fi-lado { order: -1; max-height: 120px; }
     .v3-fi-lin { grid-template-columns: 16px 8px minmax(0, 1fr) auto; row-gap: 3px; } .v3-fi-lin > .v3-tf-foto, .v3-fi-lin > img { display: none; }
-    .v3-fi-lin > .v3-tf-status { grid-column: 3; grid-row: 2; } .v3-fi-lin > .v3-fi-data { grid-column: 4; grid-row: 1 / 3; }
+    .v3-fi-lin > .v3-tf-status { grid-column: 3; grid-row: 2; } .v3-fi-lin > .v3-fi-data { grid-column: 4; grid-row: 1 / 3; } .v3-fi-lin > .v3-arq { grid-column: 3 / -1; grid-row: 3; }
   }
 }
 
@@ -292,14 +292,16 @@
   .v3-pc-semana small { flex: 1 1 100%; font-size: 9px; font-weight: 600; color: var(--d3-rotulo); }
   .v3-pc-semana i { width: 6px; height: 6px; border-radius: 50%; background: var(--cor, var(--d3-meta)); }
   .v3-pc ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
-  .v3-pc-lin { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 6px; }
+  .v3-pc-lin { display: grid; grid-template-columns: 64px auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 5px 4px; border-radius: 6px; }
+  /* O cartão é estreito: o nome tem a linha dele; arquivo, status e quem ficam na de baixo. */
+  .v3-pc-lin > .v3-pc-quando { grid-row: 1 / 3; align-self: start; padding-top: 3px; } .v3-pc-lin > :nth-child(2) { grid-column: 2 / -1; }
   .v3-pc-lin:hover { background: var(--d3-veu-forte); }
   .v3-pc-lin[data-urgente] { box-shadow: inset 2px 0 0 var(--d3-perigo); }
   .v3-pc-quando { font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); white-space: nowrap; display: grid; }
   .v3-pc-quando em { font-style: normal; color: var(--d3-perigo); }
   .v3-pc-lin .v3-tf-status { max-width: 150px; min-width: 0; overflow: hidden; }
   .v3-pc-lin .v3-tf-quem { min-width: 0; font-size: 0; gap: 0; padding: 2px; }
-  @media (max-width: 700px) { .v3-pn-corpo[data-desenho='cliente'] { grid-template-columns: minmax(0, 1fr); } .v3-pc-lin { grid-template-columns: 58px minmax(0, 1fr) auto; } .v3-pc-lin .v3-tf-status { grid-column: 2; grid-row: 2; justify-self: start; } .v3-pc-lin .v3-tf-quem { grid-column: 3; grid-row: 1; } }
+  @media (max-width: 700px) { .v3-pn-corpo[data-desenho='cliente'] { grid-template-columns: minmax(0, 1fr); } }
 }
 
 @layer telas {
@@ -401,15 +403,6 @@
 @layer telas {
   /* GRUPOS: a coluna Arquivo (miniatura, contagem e o "+" de enviar; a célula acende quando um arquivo passa por cima). */
   .v3-gr-cab-txt { font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); }
-  .v3-gr-arq { display: flex; align-items: center; gap: 4px; min-height: 26px; border-radius: 4px; }
-  .v3-gr-arq[data-soltando] { box-shadow: inset 0 0 0 1.5px var(--d3-laranja); background: var(--d3-veu-forte); }
-  .v3-gr-arq em { font-style: normal; font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); white-space: nowrap; }
-  .v3-gr-arq a { position: relative; width: 26px; height: 26px; border-radius: 4px; overflow: hidden; flex: none; background: var(--d3-veu); }
-  .v3-gr-arq a img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .v3-gr-arq a i { position: absolute; right: 0; bottom: 0; padding: 0 3px; border-radius: 4px 0 0 0; background: var(--d3-tinta); color: var(--d3-contra); font: 700 9px var(--v3-fonte); font-style: normal; }
-  .v3-gr-arq-sem, .v3-gr-arq-mais { width: 22px; height: 22px; border-radius: 4px; display: grid; place-items: center; font-size: var(--d3-fs-mini); font-weight: 700; background: var(--d3-veu); color: var(--d3-rotulo); flex: none; }
-  .v3-gr-arq-mais { opacity: .45; transition: opacity var(--d3-mov-rapido) var(--d3-curva); }
-  .v3-gr-lin:hover .v3-gr-arq-mais, .v3-gr-arq-mais:focus-visible { opacity: 1; background: var(--d3-veu-forte); color: var(--d3-tinta); }
 }
 
 @layer telas {

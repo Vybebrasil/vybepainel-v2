@@ -95,3 +95,18 @@ test('preferências (mesma chave e formato do sistema atual) e o bloqueio do lot
   assert.deepEqual([G.bloqueioDoLote(itens, 'veiculacao', '2026-12-06'), G.bloqueioDoLote(itens, 'prazo', '2026-12-09'), G.bloqueioDoLote(itens, 'prazo', '2026-12-01'), G.bloqueioDoLote(itens, 'prazo', '2026-12-12')],
     ['Lote bloqueado: 1 peça ficaria com o prazo depois da veiculação.', 'Lote bloqueado: 1 peça ficaria com o prazo depois da veiculação.', '', 'Lote bloqueado: 2 peças ficariam com o prazo depois da veiculação.']);
 });
+
+test('as solicitações de demandas na mesma vista: grupos próprios, Conclusão no lugar de Veiculação e sem captação', () => {
+  const sol = (o) => peca({ origem: 'solicitacao', formato: '', status: 'A Fazer', ...o });
+  const l = [...base.filter((d) => d.id !== 's'), sol({ id: 's1', grupo_id: 'novo_grupo_mkmkjdqd', grupo: 'A Fazer' }), sol({ id: 's2', grupo_id: 'group_mm187437', grupo: 'Novas Demandas/Ideias', veiculacao_iso: '2026-11-01' }), sol({ id: 's3', grupo_id: 'x1', grupo: 'Grupo da casa' })];
+  // O filtro de captação não existe nas solicitações: ligado na Produção, não esvazia as demandas.
+  const f = G.filtrar(l, { ...F, captacoes: ['Cap. agendada'] }, HOJE, carteiraDe, undefined, 'solicitacao');
+  assert.equal(ids(f), 's1 s2 s3');
+  assert.deepEqual(G.porGrupo(f, G.ORDEM_PADRAO, {}, 'solicitacao').map((g) => [g.nome, g.quadro, ids(g.itens)]),
+    [['Novas Demandas/Ideias', 'solicitacao', 's2'], ['A Fazer', 'solicitacao', 's1'], ['Em Execução', 'solicitacao', ''], ['Concluídas', 'solicitacao', ''], ['Grupo da casa', 'solicitacao', 's3']]);
+  assert.equal(ids(G.filtrar(l, F, HOJE, carteiraDe)), 'a b c d e');
+  assert.deepEqual([G.cabecalhoDe('veiculacao_iso', 'solicitacao'), G.cabecalhoDe('veiculacao_iso'), G.cabecalhoDe('nome', 'solicitacao'), G.contaDoGrupo(1, 'solicitacao'), G.linhaDoTopo(5, 3, 2)],
+    ['Conclusão', 'Veiculação', 'Demanda', '1 demanda', 'conteúdos por grupo · 5 peças · 3 grupos com peças · 2 demandas']);
+  assert.deepEqual(G.vazio({ doGrupo: 0, busca: '', filtrando: false, recorte: 'todos', status: '', quadro: 'solicitacao' }), ['Nenhuma demanda neste grupo.', 'Use o + para cadastrar a primeira.']);
+  assert.deepEqual(G.chips({ ...F, captacoes: ['X'], data: { ...G.DATA_PADRAO, recorte: 'hoje' } }, String, String, 'solicitacao').map((c) => c.rotulo), ['Conclusão: hoje']);
+});
