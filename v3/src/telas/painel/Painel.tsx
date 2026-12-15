@@ -35,7 +35,7 @@ import { comRisco } from '../../regras/risco.ts';
 import { ORDEM_DOS_GRUPOS } from '../../regras/grupos.ts';
 import { marcarIntervalo } from '../../regras/demandas.ts';
 import { Lote } from '../demandas/Lote';
-import { DonoDaLinha, StatusDaLinha, useFluxos } from '../hoje/Controles';
+import { DataDaLinha, DonoDaLinha, StatusDaLinha, useFluxos } from '../hoje/Controles';
 import { abrirPeca } from '../peca/aberta';
 import '../telas.css';
 import '../demandas/demandas.css';
@@ -163,7 +163,8 @@ export default function Painel() {
           <span className="v3-fl-trilha" role="img" aria-label={R.rotuloDaEtapa(d)} title={R.rotuloDaEtapa(d)}>{nomes.map((e, k) => <i key={e} data-ok={k < etapa ? '' : undefined} data-vez={k === etapa ? '' : undefined} />)}</span>
           {!compacto && arquivo.celula(d)}
           <StatusDaLinha d={d} catalogo={catalogo(d)} fluxo={fluxo(d)} />
-          <span className="v3-pn-quando" data-tom={q.tom || undefined} title={q.dica}>{q.texto}</span>
+          {compacto ? <span className="v3-pn-quando v3-tf-datas" title={q.dica}>{q.texto && <DataDaLinha d={d} campo={q.texto.startsWith('prazo') ? 'prazo' : 'veiculacao'} hoje={hoje} />}</span>
+            : <span className="v3-pn-quando v3-tf-datas" title={q.dica}><DataDaLinha d={d} campo="prazo" hoje={hoje} /><DataDaLinha d={d} campo="veiculacao" hoje={hoje} /></span>}
           <DonoDaLinha d={d} pessoas={pessoas} />
         </div>
         <AnimatePresence initial={false}>
@@ -264,7 +265,7 @@ export default function Painel() {
             </>)}
           </Menu>
         </div>
-        {desenho === 'dia' && !porCliente && <div className="v3-pn-cols" aria-hidden="true"><span /><span>Publica</span><span /><span>Cliente e peça</span><span>Briefing até publicar</span><span>Arquivo</span><span>Status</span><span /><span>Quem</span></div>}
+        {desenho === 'dia' && !porCliente && <div className="v3-pn-cols" aria-hidden="true"><span /><span>Publica</span><span /><span>Cliente e peça</span><span>Briefing até publicar</span><span>Arquivo</span><span>Status</span><span>Prazo · veic.</span><span>Quem</span></div>}
         <div className="v3-pn-corpo" data-desenho={porCliente ? 'cliente' : desenho}>
           {!pronto && !erro ? <div className="v3-vazio"><b>Carregando a semana…</b></div>
             : porCliente ? (!cartoes.length ? <div className="v3-vazio"><b>Nenhum conteúdo nesta semana com esse recorte.</b></div> : cartoes.map((c) => (

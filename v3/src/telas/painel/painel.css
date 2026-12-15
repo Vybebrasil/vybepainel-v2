@@ -232,7 +232,10 @@
 
 @layer telas {
   /* A caixa de marcar do cartão da Semana e a janela da fila. */
-  .v3-pn-cols, .v3-pn-lin { grid-template-columns: 16px 44px 28px minmax(0, 1fr) 76px 92px 168px 78px 96px; }
+  .v3-pn-cols, .v3-pn-lin { grid-template-columns: 16px 44px 28px minmax(0, 1fr) 76px 92px 168px 104px 96px; }
+  /* As duas datas, uma sobre a outra; clicar muda ali mesmo. */
+  .v3-pn-lin:not([data-compacto]) > .v3-tf-datas { flex-direction: column; gap: 2px; } .v3-pn-lin > .v3-tf-datas button { padding: 1px 7px; text-align: left; }
+  .v3-pn-lin > .v3-tf-datas .v3-tf-data-campo { width: 100%; min-width: 0; padding: 0 4px; }
   .v3-pn-marcar { width: 15px; height: 15px; accent-color: var(--d3-tinta); cursor: pointer; opacity: .35; transition: opacity var(--d3-mov-rapido) var(--d3-curva); }
   .v3-pn-lin:hover .v3-pn-marcar, .v3-pn-marcar:checked, .v3-pn-marcar:focus-visible { opacity: 1; }
   .v3-pn-cartao[data-marcada] > .v3-pn-lin { background: var(--d3-veu); box-shadow: inset 2px 0 0 var(--d3-tinta); }

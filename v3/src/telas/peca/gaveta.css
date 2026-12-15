@@ -92,8 +92,8 @@
   .v3-gv-check-nome:hover { background: var(--d3-veu); }
   .v3-gv-check li[data-feito] .v3-gv-check-nome { text-decoration: line-through; opacity: .6; }
   .v3-gv-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
-  .v3-gv-campos label { display: grid; gap: 3px; font-size: var(--d3-fs-mini); color: var(--d3-rotulo); }
-  .v3-gv-campos select { height: 30px; border-radius: 6px; border: 1px solid transparent; background: var(--d3-veu); color: var(--d3-tinta); font: 600 var(--d3-fs-apoio) var(--v3-fonte); padding: 0 6px; outline: none; }
+  .v3-gv-campos label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; font-size: var(--d3-fs-mini); color: var(--d3-rotulo); }
+  .v3-gv-campos select { width: 100%; min-width: 0; text-overflow: ellipsis; height: 30px; border-radius: 6px; border: 1px solid transparent; background: var(--d3-veu); color: var(--d3-tinta); font: 600 var(--d3-fs-apoio) var(--v3-fonte); padding: 0 6px; outline: none; }
   .v3-gv-campos select:focus { border-color: var(--d3-tinta); }
   .v3-gv-campos option { background: var(--d3-cartao); color: var(--d3-tinta); }
   .v3-gv-soltar { display: grid; gap: 2px; justify-items: center; width: 100%; padding: 18px 12px; border-radius: 8px; border: 1.5px dashed var(--d3-veu-forte); text-align: center; transition: background var(--d3-mov-rapido) var(--d3-curva); }

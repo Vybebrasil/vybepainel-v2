@@ -82,7 +82,7 @@
   .v3-tf-foto { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; font: 700 10px var(--v3-fonte); font-style: normal; background: var(--d3-veu-forte); color: var(--d3-tinta); flex: none; }
   /* A logo do cliente: inteira e sempre no branco, nos três temas. A que é só branca sai em preto, senão sumiria. */
   img.v3-logo { background: #fff; object-fit: contain; padding: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
-  img.v3-logo[data-jeito='cheia'] { padding: 0; } img.v3-logo[data-jeito='clara'] { filter: invert(1); background: #000; }
+  img.v3-logo[data-jeito='cheia'] { padding: 0; } img.v3-logo[data-jeito='clara'] { filter: invert(1); background: #000; } img.v3-logo[data-jeito='mista'] { filter: invert(1) hue-rotate(180deg); background: #000; }
   .v3-tf-nome { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--d3-texto2); text-align: left; padding: 3px 0; }
   .v3-tf-nome b { font-weight: 600; color: var(--d3-tinta); }
   .v3-tf-nome em { font-style: normal; color: var(--d3-rotulo); }
@@ -100,10 +100,15 @@
   .v3-tf-quem i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 700 9px var(--v3-fonte); font-style: normal; background: var(--d3-tinta); color: var(--d3-contra); }
   .v3-tf-mais { padding: 4px 12px 12px 130px; display: grid; gap: 8px; }
   .v3-tf-mais p { font-size: var(--d3-fs-apoio); color: var(--d3-texto2); }
-  .v3-etapas { display: flex; gap: 4px; flex-wrap: wrap; }
-  .v3-etapas li { font-size: var(--d3-fs-mini); font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--d3-veu); color: var(--d3-rotulo); }
-  .v3-etapas li[data-feita] { background: var(--d3-pronto-veu); color: var(--d3-pronto); }
-  .v3-etapas li[data-agora] { background: var(--d3-tinta); color: var(--d3-contra); }
+  /* As etapas como linha do tempo: a bolinha, o traço até a anterior e o nome pequeno embaixo. Feita em verde; a da vez, cheia e com anel. */
+  .v3-etapas { display: flex; width: min(100%, 360px); }
+  .v3-etapas li { position: relative; flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 4px; font-size: var(--d3-fs-mini); font-weight: 500; line-height: 1.2; text-align: center; color: var(--d3-rotulo); }
+  .v3-etapas li::before { content: ''; width: 8px; height: 8px; margin: 3px 0; border-radius: 50%; background: var(--d3-rotulo); opacity: .45; }
+  .v3-etapas li + li::after { content: ''; position: absolute; top: 6px; right: calc(50% + 9px); width: calc(100% - 18px); height: 2px; border-radius: 1px; background: var(--d3-veu-forte); }
+  .v3-etapas li[data-feita]::before { background: var(--d3-pronto); opacity: 1; }
+  .v3-etapas li:is([data-feita], [data-agora])::after { background: var(--d3-pronto); }
+  .v3-etapas li[data-agora] { color: var(--d3-tinta); font-weight: 600; }
+  .v3-etapas li[data-agora]::before { background: var(--d3-tinta); opacity: 1; box-shadow: 0 0 0 3px var(--d3-veu-forte); }
   .v3-tf-pe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 2px; }
   .v3-tf-deolho { display: flex; gap: 6px; flex-wrap: wrap; margin-right: auto; }
 
@@ -566,6 +571,6 @@
     .v3-tf-linha-botao { grid-template-columns: 18px 28px minmax(0, 1fr) auto; row-gap: 4px; }
     .v3-tf-quando, .v3-tf-quem, .v3-tf-seta { display: none; } .v3-tf-datas { grid-column: 2 / 4; } .v3-tf-linha-botao > .v3-tf-datas { flex-direction: row; } .v3-tf-linha-botao > .v3-tf-datas :is(span, button) { width: auto; padding: 3px 7px; } .v3-tf-linha-botao > .v3-arq { grid-column: 4; grid-row: 2; }
     .v3-tf-mais { padding-left: 44px; }
-    .v3-fl-cab .v3-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .v3-fl-cab .v3-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .v3-tf-mais .v3-etapas li { font-size: 10px; letter-spacing: -.01em; }
   }
 }

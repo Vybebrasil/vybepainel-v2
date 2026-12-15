@@ -127,7 +127,7 @@ export function DataDaLinha({ d, campo, hoje, somente, semRotulo }: { d: Peca; c
   const tom = somente || !valor || finalizada(d) ? undefined : valor < hoje ? 'perigo' : valor === hoje ? 'ajuste' : undefined;
   const nome = campo === 'prazo' ? 'Prazo interno' : d.origem === 'solicitacao' ? 'Conclusão' : 'Veiculação';
   // semRotulo: a coluna já diz qual data é (Demandas); sem data, o chip diz "sem prazo".
-  const curto = semRotulo ? '' : campo === 'prazo' ? 'prazo' : 'veic.';
+  const curto = semRotulo ? '' : campo === 'prazo' ? 'prazo' : d.origem === 'solicitacao' ? 'concl.' : 'veic.';
   if (somente) return <span title={nome}>{curto} {rotulo}</span>;
   const gravar = async (iso: string) => {
     setEditando(false); if (!iso || iso === valor) return;

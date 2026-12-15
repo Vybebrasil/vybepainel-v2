@@ -19,11 +19,13 @@ export function fontesDaLogo(nome: string, clientes: Cliente[]): string[] {
 // Como a logo entra no quadradinho, que é sempre branco (Paulo, 15/12/2026). px: os pontos RGBA da logo reduzida.
 // cheia: quadrada e sem transparência, ocupa tudo; clara: só tem branco sobre transparente e sumiria, então sai em preto;
 // solta: o resto, inteira e com respiro (preenchendo o quadrado, a logo larga aparecia cortada).
-export type JeitoDaLogo = 'cheia' | 'solta' | 'clara';
+// mista: tem cor, mas a maior parte é branca e sumiria: o branco, que é a maior parte, escurece e a cor continua a mesma.
+export type JeitoDaLogo = 'cheia' | 'solta' | 'clara' | 'mista';
 export function jeitoDaLogo(largura: number, altura: number, px: ArrayLike<number>): JeitoDaLogo {
   let pintados = 0, claros = 0; const total = px.length / 4;
   for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 60) { pintados++; if (Math.min(px[i], px[i + 1], px[i + 2]) > 215) claros++; }
   const transparente = pintados < total * 0.97;
   if (transparente && pintados && claros / pintados > 0.92) return 'clara';
+  if (transparente && pintados && claros / pintados > 0.5) return 'mista';
   return !transparente && Math.abs(largura / altura - 1) < 0.06 ? 'cheia' : 'solta';
 }
