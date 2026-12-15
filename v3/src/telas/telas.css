@@ -313,7 +313,7 @@
   /* O SEGUNDO DESENHO de Minhas tarefas: a folha com colunas e, ao lado, a consulta curta. */
   .v3-fl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 14px; height: 100%; min-height: 0; }
   .v3-fl > .v3-falha { grid-column: 1 / -1; }
-  .v3-fl-folha { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; padding: 14px; gap: 8px; }
+  .v3-fl-folha { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; padding: 14px; gap: 8px; }
   .v3-fl-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .v3-fl-cab h2 { font: 600 var(--d3-fs-destaque) var(--v3-fonte-titulo); margin-right: auto; display: flex; align-items: baseline; gap: 8px; }
   .v3-fl-cab h2 small { font: 500 var(--d3-fs-apoio) var(--v3-fonte); color: var(--d3-rotulo); }
@@ -324,6 +324,12 @@
   .v3-fl-cols { padding: 0 6px 6px; border-bottom: 1px solid var(--d3-divisa); font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); }
   .v3-fl-lin { padding: 6px; border-radius: 7px; font-size: var(--d3-fs-texto); transition: background var(--d3-mov-rapido) var(--d3-curva); }
   .v3-fl-lin:hover { background: var(--d3-veu); }
+  /* Na tela média o nome usa até duas linhas e as datas ficam uma sobre a outra. */
+  @media (min-width: 1101px) and (max-width: 1580px) {
+    .v3-fl-cols, .v3-fl-lin { grid-template-columns: 52px 28px minmax(0, 1fr) 66px 92px 132px 92px 72px; }
+    .v3-fl-lin > .v3-tf-nome { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }
+    .v3-fl-lin > .v3-tf-datas { flex-direction: column; gap: 2px; } .v3-fl-lin > .v3-tf-datas :is(span, button) { padding: 1px 7px; width: 100%; text-align: left; }
+  }
   .v3-fl-lin .v3-tf-status { justify-self: start; }
   .v3-fl-lista { min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--d3-veu-forte) transparent; }
   .v3-tf-quando[data-tom='perigo'] { color: var(--d3-perigo); } .v3-tf-quando[data-tom='ajuste'] { color: var(--d3-ambar); } .v3-tf-quando[data-tom='pronto'] { color: var(--d3-pronto); }
@@ -560,5 +566,6 @@
     .v3-tf-linha-botao { grid-template-columns: 18px 28px minmax(0, 1fr) auto; row-gap: 4px; }
     .v3-tf-quando, .v3-tf-quem, .v3-tf-seta { display: none; } .v3-tf-datas { grid-column: 2 / 4; } .v3-tf-linha-botao > .v3-tf-datas { flex-direction: row; } .v3-tf-linha-botao > .v3-tf-datas :is(span, button) { width: auto; padding: 3px 7px; } .v3-tf-linha-botao > .v3-arq { grid-column: 4; grid-row: 2; }
     .v3-tf-mais { padding-left: 44px; }
+    .v3-fl-cab .v3-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   }
 }

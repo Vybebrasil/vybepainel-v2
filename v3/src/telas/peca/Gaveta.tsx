@@ -27,6 +27,7 @@ import { ETAPAS_DA_PECA, contextoDaEtapa, corpoApagar, corpoBriefing, corpoBruto
 import { linkValido, proximoStatus } from '../../regras/portoes.ts';
 import { DonoDaLinha, StatusDaLinha, useFluxos } from '../hoje/Controles';
 import './gaveta.css';
+import { LerBriefing } from './LerBriefing';
 
 import { abrirPeca, focoDaPeca, usePecaAberta, type FocoDaPeca } from './aberta';
 
@@ -98,6 +99,7 @@ function Conteudo({ id, fechar }: { id: string; fechar: () => void }) {
   const [editando, setEditando] = useState<'' | 'titulo' | 'briefing' | 'bruto'>('');
   const [focoPendente, setFocoPendente] = useState<FocoDaPeca>(focoDaPeca());
   const [previa, setPrevia] = useState(-1);
+  const [lendo, setLendo] = useState(false);
   // Com a prévia aberta, as outras páginas já vêm buscadas.
   useAdiantar(previa >= 0 ? (det?.assets || []).map((a) => a.public_url || a.url || '') : [], previa);
   const [progresso, setProgresso] = useState('');
@@ -116,6 +118,7 @@ function Conteudo({ id, fechar }: { id: string; fechar: () => void }) {
   const botaoMais = useRef<HTMLButtonElement>(null), campoArquivo = useRef<HTMLInputElement>(null);
   const log = useConsulta<LogDaPeca>(verLog ? `${chave}&log=1` : null, { validade: 60_000 });
 
+  const fecharLeitura = useCallback(() => setLendo(false), []);
   // Toda gravação da gaveta: manda, avisa, relê a peça e a lista. Devolve true quando gravou.
   const gravar = useCallback(async (corpo: Record<string, unknown>, feito: string, falha: string): Promise<boolean> => {
     if (ocupado) return false; setOcupado(true);
@@ -124,10 +127,10 @@ function Conteudo({ id, fechar }: { id: string; fechar: () => void }) {
     finally { setOcupado(false); }
   }, [ocupado, consulta]);
 
-  // O botão da linha pediu o briefing ou o bruto: sem conteúdo ainda, a gaveta já abre editando (como abrirBriefing).
+  // O botão da linha pediu o briefing ou o bruto: com briefing, abre a leitura; sem conteúdo ainda, a gaveta já abre editando (como abrirBriefing).
   useEffect(() => {
     if (!det || !focoPendente) return;
-    if (focoPendente === 'briefing' && !det.briefing) { setRascunho(''); setEditando('briefing'); }
+    if (focoPendente === 'briefing') { if (det.briefing) setLendo(true); else { setRascunho(''); setEditando('briefing'); } }
     if (focoPendente === 'bruto' && !det.material_bruto) { setRascunho(''); setEditando('bruto'); }
     setFocoPendente('');
   }, [det, focoPendente]);
@@ -143,6 +146,7 @@ function Conteudo({ id, fechar }: { id: string; fechar: () => void }) {
   const contexto = contextoDaEtapa(updates), anexos = det?.assets || [], subitens = det?.subitens || [], tempos = tempoPorEtapa(det?.activity_logs);
   const contagem: Partial<Record<Aba, number>> = { Arquivos: anexos.length, Conversa: updates.length };
   const salvarTitulo = async () => { const t = rascunho.trim(); setEditando(''); if (t && t !== d.nome) await gravar(corpoTitulo(id, t), '✓ Título atualizado', 'Não foi possível renomear'); };
+  const editarBriefing = () => { setLendo(false); setAba('Resumo'); setRascunho(det?.briefing || ''); setEditando('briefing'); };
   const salvarBriefing = async () => { if (await gravar(corpoBriefing(id, rascunho), rascunho.trim() ? '✓ Briefing salvo' : '✓ Briefing apagado', 'Não foi possível salvar o briefing')) setEditando(''); };
   const salvarBruto = async () => { const l = rascunho.trim(); if (!linkValido(l)) return avisar('Use um link válido começando com https:// ou deixe o campo em branco.', { tipo: 'info' }); if (await gravar(corpoBruto(id, l), l ? '✓ Material bruto registrado' : '✓ Link do material bruto removido', 'Não foi possível registrar o material bruto')) setEditando(''); };
   const registrarLink = async (e: FormEvent) => { e.preventDefault(); const l = link.trim(); if (!/^https?:\/\//i.test(l)) return avisar('Cole um link começando com https://', { tipo: 'info' }); if (await gravar(corpoLinkDeEntrega(id, l), '✓ Link de entrega registrado no Vybe OS', 'Não foi possível registrar o link')) setLink(''); };
@@ -261,6 +265,7 @@ function Conteudo({ id, fechar }: { id: string; fechar: () => void }) {
           <button type="button" data-tom={d.prazo_iso && etapa < 3 && d.prazo_iso < hoje ? 'perigo' : undefined} title="Prazo interno. Abrir o planejamento das datas" onClick={() => setDatas(true)}>prazo {rotuloData(d.prazo_iso)}</button>
           <button type="button" title={`${d.origem === 'solicitacao' ? 'Conclusão' : 'Veiculação'}. Abrir o planejamento das datas`} onClick={() => setDatas(true)}>{d.origem === 'solicitacao' ? 'concl.' : 'veic.'} {rotuloData(d.veiculacao_iso)}</button>
         </span>
+        <AnimatePresence>{lendo && det?.briefing && <LerBriefing key="briefing" nome={semGrito(d.nome) || 'Sem título'} sub={[d.cliente, d.formato].filter(Boolean).join(' · ')} texto={det.briefing} bruto={det.material_bruto} aoEditar={editarBriefing} aoFechar={fecharLeitura} />}</AnimatePresence>
         <AnimatePresence>{datas && <EditorDeDatas key="datas" d={d} aoFechar={() => setDatas(false)} aoGravar={() => { consulta.recarregar(); void atualizarPecas(); }} />}</AnimatePresence>
         <DonoDaLinha d={d} pessoas={pessoas} />
         <ol className="v3-etapas" aria-label={`Etapa: ${ETAPAS_DA_PECA[etapa]}`}>{ETAPAS_DA_PECA.map((e, i) => <li key={e} data-feita={i < etapa ? '' : undefined} data-agora={i === etapa ? '' : undefined}>{e}</li>)}</ol>
@@ -275,12 +280,15 @@ function Conteudo({ id, fechar }: { id: string; fechar: () => void }) {
       {!det && !consulta.erro && <div className="v3-esqueleto" style={{ height: 240 }} />}
       {det && <motion.div key={aba} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={mola.assentar}>
         {aba === 'Resumo' && (<div className="v3-gv-resumo">
-          <Bloco titulo="Briefing" lado={editando !== 'briefing' && <button type="button" className="v3-ficha" onClick={() => { setRascunho(det.briefing || ''); setEditando('briefing'); }}>{det.briefing ? 'editar' : '+ adicionar'}</button>}>
+          <Bloco titulo="Briefing" lado={editando !== 'briefing' && <button type="button" className="v3-ficha" onClick={editarBriefing}>{det.briefing ? 'editar' : '+ adicionar'}</button>}>
             {editando === 'briefing' ? (<>
               <textarea autoFocus rows={8} value={rascunho} onChange={(e) => setRascunho(e.target.value)} aria-label="Briefing" />
               <p className="v3-gv-nota">Fica no histórico: quem salvou e quando.</p>
               <span className="v3-gv-acoes"><button type="button" className="v3-ficha" onClick={() => setEditando('')}>Cancelar</button><button type="button" className="v3-ficha" aria-pressed="true" disabled={ocupado} onClick={() => void salvarBriefing()}>Salvar</button></span>
-            </>) : det.briefing ? <p className="v3-gv-texto">{det.briefing.length > 260 ? `${det.briefing.slice(0, 260)}…` : det.briefing}</p> : <p className="v3-gv-vazio">Sem briefing.</p>}
+            </>) : det.briefing ? (<>
+              <button type="button" className="v3-gv-texto v3-gv-brief" title="Abrir o briefing inteiro" onClick={() => setLendo(true)}>{det.briefing.length > 260 ? `${det.briefing.slice(0, 260)}…` : det.briefing}</button>
+              <button type="button" className="v3-botao v3-gv-brief-abrir" data-tipo="tinta" onClick={() => setLendo(true)}>Abrir briefing</button>
+            </>) : <p className="v3-gv-vazio">Sem briefing.</p>}
           </Bloco>
           {contexto && <Bloco titulo="Contexto da etapa atual" lado={<small>{contexto.quem} · {quando(contexto.quando)}</small>}><p className="v3-gv-texto"><b>{contexto.destino}</b> · {contexto.motivo}</p>{contexto.quemFaz && <p className="v3-gv-nota">Próximo: {contexto.quemFaz}</p>}</Bloco>}
           <Bloco titulo="Checklist" lado={subitens.length > 0 && <small className="v3-num">{subitens.filter(subitemFeito).length} de {subitens.length}</small>}>
