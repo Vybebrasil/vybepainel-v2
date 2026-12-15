@@ -1,0 +1,23 @@
+// Gestão › Conta e equipe, as partes da Operação no v3 (v3/src/regras/contaOperacao.ts).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as O from '../v3/src/regras/contaOperacao.ts';
+
+test('conta operação: clientes e opções das fichas', () => {
+  const L = [{ id: 1, nome: 'Beta', ativo: true, conteudos: 12 }, { id: 2, nome: 'Alfa', ativo: true, conteudos: 1 }, { id: 3, nome: 'Saiu', ativo: false }], C = O.clientes(L);
+  assert.deepEqual([C.resumo, C.linhas.map((l) => [l.id, l.nome, l.ativo, l.sub]), O.recusaDoNome(L, '1', ' '), O.recusaDoNome(L, '1', 'Beta'), O.recusaDoNome(L, '1', ' alfa '), O.recusaDoNome(L, '1', 'Beta Nova'), O.corpoDeRenomear('1', ' Beta Nova '), O.perguntaDeTirar('Beta').titulo, O.corpoDoCiclo('1', false), O.corpoDoCiclo('3', true), O.avisoDoCiclo('Beta', false), O.avisoDoCiclo('Saiu', true)],
+    ['2 ativos · 1 fora do painel', [['2', 'Alfa', true, '1 conteúdo · aparece no painel'], ['1', 'Beta', true, '12 conteúdos · aparece no painel'], ['3', 'Saiu', false, 'fora do painel']], 'Escreva o novo nome.', 'O nome é o mesmo de antes.', 'Já existe um cliente chamado "alfa".', '', { acao: 'renomear', id: '1', nome: 'Beta Nova' }, 'Tirar Beta do painel?', { acao: 'desativar', id: '1' }, { acao: 'ativar', id: '3' }, 'Beta fora do painel.', 'Saiu de volta ao painel.']);
+  const G = O.opcoes({ colunas: { formato: 'Formato do conteúdo', pri: 'Priority' }, opcoes: [{ coluna_id: 'formato', chave: 'reels', rotulo: 'Reels', indice: 2 }, { coluna_id: 'formato', chave: 'card', rotulo: 'Card', indice: 1, ativa: false, so_vybe: true }, { coluna_id: 'pri', chave: 'high', rotulo: 'High' }], captacao: [{ chave: 'agendar', rotulo: 'Agendar', ativa: true }] });
+  assert.deepEqual([G.map((g) => [g.coluna, g.titulo, g.podeCriar, g.itens.map((i) => [i.rotulo, i.ativa, i.soVybe])]), G[2].nota, O.opcoes({}), O.corpoDeAlternar('formato', 'card'), O.perguntaDeDesligar('Reels').titulo, O.avisoDeAlternar('Reels', false), O.recusaDaOpcao(G[0].itens, ''), O.recusaDaOpcao(G[0].itens, 'x'.repeat(41)), O.recusaDaOpcao(G[0].itens, ' reels '), O.recusaDaOpcao(G[0].itens, 'Motion'), O.corpoDeCriar('formato', ' Motion ')],
+    [[['formato', 'Formato do conteúdo', true, [['Card', false, true], ['Reels', true, false]]], ['pri', 'Prioridade (quadro de produção)', true, [['High', true, false]]], ['captacao', 'Captação', false, [['Agendar', true, false]]]], 'catálogo interno: dá para ligar e desligar, não para criar', [], { acao: 'alternar', coluna: 'formato', chave: 'card' }, 'Desligar "Reels"?', '"Reels" desligada.', 'Escreva o nome da opção.', 'O nome precisa caber em 40 caracteres.', '"reels" já está na lista.', '', { acao: 'criar', coluna: 'formato', rotulo: 'Motion' }]);
+  assert.deepEqual([O.PARTES.map((p) => p.id), O.TITULO.credenciais], [['opcoes', 'manutencao', 'clientes', 'credenciais'], 'Credenciais dos clientes']);
+});
+
+test('conta operação: credenciais e manutenção', () => {
+  const K = O.credenciais([{ id: 1, nome: 'Dados & Acessos - Alfa', cliente: 'Alfa', pasta_drive: 'https://drive.google.com/x', link: 'javascript:alert(1)', tem_documento: true, tamanho: 96 }, { id: 2, nome: 'Dados & Acessos - Beta', cliente: null, tem_documento: false }]);
+  assert.deepEqual([K.linhas, /1 cliente está sem documento/.test(K.texto), /os donos e a coordenação/.test(K.texto), /não registra quem abriu/.test(K.texto), /sem documento:/.test(O.credenciais([]).texto)],
+    [[{ id: '1', nome: 'Alfa', sub: 'Alfa · documento com 96 caracteres · tem pasta no Drive', temDocumento: true, drive: 'https://drive.google.com/x', link: '' }, { id: '2', nome: 'Beta', sub: 'sem cliente vinculado · sem documento', temDocumento: false, drive: '', link: '' }], true, true, true, false]);
+  const l1 = { liberados: 2, falharam: [], faltam: 3 }, l2 = { liberados: 0, falharam: [{ nome: 'a.psd', erro: 'x' }], faltam: 1 }, p1 = O.somarLote(O.PREVIAS_INICIO, l1), p2 = O.somarLote(p1, l2);
+  assert.deepEqual([p1, O.continuar(p1, l1), p2, O.continuar(p2, l2), O.continuar({ ...p1, voltas: 40 }, l1), O.continuar(O.somarLote(p1, { liberados: 3, faltam: 0 }), { liberados: 3, faltam: 0 }), O.avisoDasPrevias(p2), O.avisoDasPrevias(O.somarLote(O.PREVIAS_INICIO, { liberados: 1, faltam: 0 })), O.avisoDasPrevias(O.somarLote(O.PREVIAS_INICIO, { liberados: 0, faltam: 0 })), /Notas/.test(O.AVISO_DA_ESTRUTURA), O.perguntaDaEstrutura.confirmar],
+    [{ voltas: 1, liberados: 2, falharam: [], faltam: 3 }, true, { voltas: 2, liberados: 2, falharam: ['a.psd'], faltam: 1 }, false, false, false, '2 prévias liberadas. Recarregue a peça para ver. 1 não deu: a.psd. Ainda falta 1: toque de novo.', '1 prévia liberada. Recarregue a peça para ver.', '0 prévias liberadas.', false, 'Conferir']);
+});

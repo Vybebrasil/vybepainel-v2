@@ -1,0 +1,1 @@
+export function criarRisco(): { calcular: (d: object) => { level: string; label: string; score: number; reason: string }; preparar: (hoje: string, eventos: Record<string, { status: string; tsMs: number }[]>) => void };

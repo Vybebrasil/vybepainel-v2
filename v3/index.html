@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR" data-d3-tema="fume">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#6B5F55">
+  <title>Vybe OS</title>
+  <!-- O que só a versão anterior faz vai para ela, antes de carregar nada: convite de visitante, o favorito do Instagram e ?legado=1. -->
+  <script>
+    if (/(^#|&)convite=/.test(location.hash) || /[?&](vfd-receber|legado)=1/.test(location.search)) location.replace('/anterior' + location.search + location.hash);
+  </script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/app/cor/os-favicon-32.png">
+  <link rel="apple-touch-icon" href="/assets/app/cor/os-apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Vybe OS">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- O tema vale antes do primeiro desenho, pela mesma chave do sistema atual (irecity.tema). -->
+  <script>
+    try { var t = localStorage.getItem('irecity.tema'); if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+      if (['fume', 'claro', 'escuro'].indexOf(t) >= 0) document.documentElement.setAttribute('data-d3-tema', t); } catch (e) {}
+  </script>
+</head>
+<body>
+  <div id="raiz" class="d3-tema"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

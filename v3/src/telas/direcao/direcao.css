@@ -1,0 +1,37 @@
+@layer telas {
+  /* DIREÇÃO DE ARTE: duas folhas (o parecer com os ajustes; o time) e a coluna de consulta. */
+  .v3-da { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); grid-template-rows: auto minmax(0, 1fr); gap: 14px; height: 100%; min-height: 540px; }
+  .v3-da > header, .v3-da > .v3-falha { grid-column: 1 / -1; }
+  .v3-da-main { display: grid; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; min-height: 0; }
+  .v3-da-lado { display: grid; gap: 14px; align-content: start; grid-auto-rows: max-content; min-height: 0; overflow: auto; scrollbar-width: thin; }
+  /* Na coluna estreita, cada linha da Fila do Danilo empilha: o que é, a peça, e os botões embaixo. */
+  .v3-da-lado .v3-cr-fila { min-height: 0; padding: 12px; display: grid; gap: 8px; } .v3-da-lado .v3-cr-corpo { max-height: 176px; overflow: auto; scrollbar-width: thin; }
+  .v3-da-lado .v3-cr-linhas li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; align-items: start; padding: 7px 4px; }
+  .v3-da-lado .v3-cr-linhas li > .v3-ficha, .v3-da-lado .v3-cr-linhas li > .v3-tf-quem { display: none; }
+  .v3-da-lado .v3-cr-acoes { grid-column: 1 / -1; justify-content: flex-start; max-width: none; }
+  .v3-da-lado .v3-cq-bloco { padding: 12px 14px; display: grid; gap: 4px; } .v3-da-lado .v3-cq-bloco h2, .v3-da-lado .v3-cr-fila h2 { font: 600 var(--d3-fs-texto) var(--v3-fonte-titulo); }
+  .v3-da-parecer { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; padding: 14px; min-height: 0; }
+  .v3-da-artes, .v3-da-ajuste { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; min-height: 0; min-width: 0; } .v3-da-ajuste > ul { overflow: auto; scrollbar-width: thin; align-content: start; }
+  .v3-da-duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 12px; min-height: 0; }
+  .v3-da-arte { display: grid; grid-template-rows: minmax(0, 1fr) repeat(5, auto); gap: 2px; text-align: left; padding: 8px; border-radius: 8px; min-height: 0; min-width: 0; } .v3-da-arte:hover { background: var(--d3-veu); }
+  .v3-da-img { position: relative; border-radius: 7px; overflow: hidden; background: var(--d3-veu-forte); min-height: 60px; margin-bottom: 4px; } .v3-da-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .v3-da-img em { position: absolute; left: 6px; top: 6px; padding: 1px 8px; border-radius: 999px; background: var(--d3-tinta); color: var(--d3-contra); font: 700 10px var(--v3-fonte); font-style: normal; }
+  .v3-da-arte > b { font-weight: 600; color: var(--d3-tinta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .v3-da-arte > span:not(.v3-da-img) { display: flex; align-items: center; gap: 6px; font-size: var(--d3-fs-apoio); color: var(--d3-texto2); min-width: 0; }
+  .v3-da-arte > span .v3-tf-foto { width: 18px; height: 18px; font-size: 8px; } .v3-da-arte small { font-size: var(--d3-fs-mini); color: var(--d3-rotulo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v3-da [data-tom='perigo'] { color: var(--d3-perigo); } .v3-da [data-tom='alerta'] { color: var(--d3-ambar); }
+  .v3-da-mais { align-self: center; height: 34px; padding: 0 12px; border-radius: 999px; background: var(--d3-veu); font-weight: 600; color: var(--d3-rotulo); }
+  .v3-da-time { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 6px; padding: 14px; min-height: 0; }
+  .v3-da-cab, .v3-da-lin { display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(0, 1.6fr) 70px 56px 64px; gap: 12px; align-items: center; }
+  .v3-da-cab { padding: 0 8px; font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); } .v3-da-cab span:nth-child(n+3), .v3-da-lin > span:nth-child(n+3) { text-align: right; }
+  .v3-da-linhas { min-height: 0; overflow: auto; scrollbar-width: thin; display: grid; gap: 1px; align-content: start; }
+  .v3-da-lin { width: 100%; text-align: left; padding: 6px 8px; border-radius: 7px; font-size: var(--d3-fs-apoio); color: var(--d3-texto2); } .v3-da-lin:hover { background: var(--d3-veu); }
+  .v3-da-lin > span:first-child { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; } .v3-da-lin > span:first-child i { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--d3-veu-forte); font: 700 9px var(--v3-fonte); font-style: normal; color: var(--d3-rotulo); }
+  .v3-da-lin b { font-weight: 600; color: var(--d3-tinta); } .v3-da-lin small { font-size: var(--d3-fs-mini); color: var(--d3-rotulo); overflow: hidden; text-overflow: ellipsis; }
+  .v3-da-carga { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 10px; align-items: center; } .v3-da-carga > i { height: 6px; border-radius: 3px; background: var(--d3-veu-forte); overflow: hidden; }
+  .v3-da-carga u { display: block; height: 100%; border-radius: 3px; background: var(--d3-pronto); text-decoration: none; } .v3-da-carga i[data-tom='alerta'] u { background: var(--d3-ambar); } .v3-da-carga i[data-tom='perigo'] u { background: var(--d3-perigo); } .v3-da-carga em { font-style: normal; text-align: right; }
+  .v3-da-pe { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--d3-fs-apoio); color: var(--d3-rotulo); } .v3-da-pe b { color: var(--d3-tinta); } .v3-da-pe button:hover { text-decoration: underline; }
+  .v3-da .v3-cq-item { text-decoration: none; color: inherit; }
+  @media (max-width: 1180px) { .v3-da { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; } .v3-da-main { grid-template-rows: none; } .v3-da-lado, .v3-da-linhas, .v3-da-ajuste > ul { overflow: visible; } .v3-da-arte { grid-template-rows: 200px repeat(5, auto); } }
+  @media (max-width: 760px) { .v3-da-parecer { grid-template-columns: minmax(0, 1fr); } .v3-da-duas { grid-template-columns: minmax(0, 1fr); } .v3-da-arte { grid-template-rows: 150px repeat(5, auto); } .v3-da-cab { display: none; }
+    .v3-da-lin { grid-template-columns: minmax(0, 1fr) repeat(3, 34px); gap: 6px; } .v3-da-lin > .v3-da-carga { grid-column: 1 / -1; grid-row: 2; } }
+}

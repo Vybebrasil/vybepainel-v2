@@ -1,0 +1,67 @@
+// RECURSOS HUMANOS › PEDIDOS E CALENDÁRIO, as folhas que abrem no lugar da lista: a pesquisa de clima (todos), a
+// visão geral e as datas de RH (gestão) e a folha do mês (donos). Os textos e as contas estão em regras/rhClima.ts.
+import { useState } from 'react';
+import { irPara } from '../../casca/rota';
+import { mensagemDe } from '../../dados/acoes';
+import { pedir, useConsulta } from '../../dados/api';
+import { perguntar } from '../../pecas/Confirmar';
+import * as C from '../../regras/rhClima.ts';
+import { PERGUNTA_DE_DESCARTAR } from '../../regras/rhPedidos.ts';
+import { MESES } from '../../regras/sazonal.ts';
+
+const ROTA = '/api/painel?area=setor_pessoas';
+const gravar = (corpo: object) => pedir(ROTA, { method: 'POST', body: JSON.stringify(corpo) });
+type Fim = { aoFechar: () => void; aoGravar: (aviso: string) => void };
+const Pe = ({ aoFechar, indo, botao, desligado }: { aoFechar: () => void; indo: boolean; botao: string; desligado?: boolean }) => (<p className="v3-fo-pe"><button type="button" className="v3-botao" onClick={aoFechar}>Fechar</button><button type="submit" className="v3-botao" data-tipo="claro" disabled={indo || desligado}>{indo ? 'Enviando…' : botao}</button></p>);
+const Notas = ({ nome, de, ate, valor, aoEscolher }: { nome: string; de: number; ate: number; valor: string; aoEscolher: (v: string) => void }) => (<span className="v3-fo-fichas v3-rh-notas" role="radiogroup" aria-label={nome}>{Array.from({ length: ate - de + 1 }, (_, i) => String(de + i)).map((v) => <button key={v} type="button" role="radio" className="v3-ficha" aria-checked={valor === v} aria-pressed={valor === v} onClick={() => aoEscolher(v)}>{v}</button>)}</span>);
+
+export function Clima({ d, hoje, abrirEm, aoFechar, aoGravar }: Fim & { d: C.Clima; hoje: string; abrirEm: '' | 'responder' | 'iniciar' }) {
+  const P = d.pesquisa || {}, a = P.atual, dims = P.dimensoes || [], S = C.situacao(d), H = P.historico || [];
+  const [modo, setModo] = useState<'' | 'responder' | 'iniciar'>(abrirEm === 'responder' && S.responder ? 'responder' : abrirEm === 'iniciar' && d.gestao && !a ? 'iniciar' : ''), [r, setR] = useState(C.respostaNova), [n, setN] = useState(() => C.abrirNova(hoje)), [ver, setVer] = useState(''), [indo, setIndo] = useState(false), [erro, setErro] = useState(''), [tentou, setTentou] = useState(false);
+  const enviar = async (e: React.FormEvent, problema: string, corpo: object, aviso: string) => { e.preventDefault(); setTentou(true); if (problema || indo) return; setIndo(true); setErro(''); try { await gravar(corpo); aoGravar(aviso); setModo(''); setTentou(false); setR(C.respostaNova()); } catch (x) { setErro(mensagemDe(x) || 'Não foi possível enviar.'); } finally { setIndo(false); } };
+  const encerrar = async () => { if (!a || (await perguntar(C.perguntaDeEncerrar(a))) == null) return; setIndo(true); try { await gravar({ acao: 'pesquisa_encerrar', id: a.id }); aoGravar('Pesquisa encerrada.'); } catch (x) { setErro(mensagemDe(x) || 'Não foi possível encerrar.'); } finally { setIndo(false); } };
+  const sairDoForm = async (mexeu: boolean) => { if (!mexeu || (await perguntar(PERGUNTA_DE_DESCARTAR)) != null) { setModo(''); setTentou(false); setErro(''); } };
+  if (modo === 'responder' && a) { const p = C.problemaDaResposta(r, dims); return (<form className="v3-fo-form v3-rh-clima" onSubmit={(e) => void enviar(e, p, C.corpoDaResposta(a.id, r), 'Resposta enviada sem nome. Obrigado!')}>
+    <div className="v3-rh-pergunta"><b>{C.PERGUNTA_ENPS}</b><small>{C.NOTA_ENPS}</small><Notas nome="Recomendação de 0 a 10" de={0} ate={10} valor={r.enps} aoEscolher={(v) => setR({ ...r, enps: v })} /></div>
+    <small>{C.NOTA_DIMENSOES}</small>{dims.map((x) => <div key={x.id} className="v3-rh-pergunta" data-curta=""><b>{x.nome}</b><Notas nome={x.nome} de={1} ate={5} valor={r.notas[x.id] || ''} aoEscolher={(v) => setR({ ...r, notas: { ...r.notas, [x.id]: v } })} /></div>)}
+    <label><b>Quer dizer mais alguma coisa? <small>(opcional)</small></b><textarea rows={3} maxLength={1000} value={r.comentario} onChange={(e) => setR({ ...r, comentario: e.target.value })} /></label>
+    <p className="v3-cl-apoio">{C.notaDoAnonimato(P.minimo)}</p>{((tentou && p) || erro) && <p className="v3-aj-erro" role="alert">{(tentou && p) || erro}</p>}
+    <p className="v3-fo-pe"><button type="button" className="v3-botao" onClick={() => void sairDoForm(r.enps !== '' || Object.keys(r.notas).length > 0 || Boolean(r.comentario))}>Agora não</button><button type="submit" className="v3-botao" data-tipo="claro" disabled={indo}>{indo ? 'Enviando…' : 'Enviar anônimo'}</button></p></form>); }
+  if (modo === 'iniciar') { const p = C.problemaDeAbrir(n, hoje); return (<form className="v3-fo-form" onSubmit={(e) => void enviar(e, p, C.corpoDeAbrir(n), C.avisoDeAberta(n, hoje))}>
+    <label><b>Nome</b><input type="text" maxLength={120} value={n.titulo} onChange={(e) => setN({ ...n, titulo: e.target.value })} /></label><div><label><b>Abre em</b><input type="date" min={hoje} value={n.abre} onChange={(e) => setN({ ...n, abre: e.target.value })} /></label><label><b>Fecha em</b><input type="date" min={hoje} value={n.fecha} onChange={(e) => setN({ ...n, fecha: e.target.value })} /></label></div>
+    <p className="v3-cl-apoio">{C.NOTA_DE_ABRIR}</p>{(p || erro) && <p className="v3-aj-erro" role="alert">{p || erro}</p>}<p className="v3-fo-pe"><button type="button" className="v3-botao" onClick={() => setModo('')}>Cancelar</button><button type="submit" className="v3-botao" data-tipo="claro" disabled={Boolean(p) || indo}>{indo ? 'Abrindo…' : 'Abrir pesquisa'}</button></p></form>); }
+  const escolhida = H.find((x) => x.id === ver) || H[0], Rs = escolhida ? C.resultado(escolhida, P.equipe) : null;
+  return (<div className="v3-rh-clima"><div className="v3-cq-estado v3-mi-estado"><b>{S.titulo}</b><span>{S.texto}</span><p>{S.responder && <button type="button" className="v3-botao" data-tipo="claro" onClick={() => setModo('responder')}>Responder a pesquisa</button>}{d.gestao && a && <button type="button" className="v3-botao" disabled={indo} onClick={() => void encerrar()}>Encerrar agora</button>}{d.gestao && !a && d.rhPronto !== false && <button type="button" className="v3-botao" data-tipo="claro" onClick={() => setModo('iniciar')}>Iniciar pesquisa</button>}<button type="button" className="v3-botao" onClick={aoFechar}>Fechar</button></p>{erro && <small className="v3-aj-erro" role="alert">{erro}</small>}</div>
+    {d.gestao && Rs && <><p className="v3-ia-cab"><b>Resultado · {Rs.titulo}</b><small>{Rs.periodo} · <em className="v3-ta-selo">{Rs.situacao}</em></small></p>
+      {Rs.espera ? <p className="v3-cl-apoio">{Rs.espera}</p> : <><div className="v3-fo-nums v3-ge-nums" style={{ ['--n' as string]: 4 }}>{Rs.cartoes.map((k) => <div key={k.rotulo} className="v3-fo-num"><small>{k.rotulo}</small><b className="v3-num">{k.valor}</b><span>{k.sub}</span></div>)}</div>
+        <div className="v3-ge-deitadas">{Rs.barras.map((b) => <div key={b.id}><span><b>{b.nome}</b><small>{b.sub}</small></span><i><i style={{ width: `${b.pct}%` }} /></i><em className="v3-num">{b.valor}</em></div>)}</div><p className="v3-cl-apoio">{C.NOTA_DO_RESULTADO}</p>
+        {Rs.comentarios.length > 0 && <div className="v3-rh-coment"><b>Comentários</b>{Rs.comentarios.map((t, i) => <p key={i}>"{t}"</p>)}</div>}</>}
+      {H.length > 1 && <><p className="v3-ia-cab"><b>Todas as pesquisas</b></p>{C.anteriores(H).map((x) => <button key={x.id} type="button" className="v3-cq-item" aria-pressed={escolhida?.id === x.id} onClick={() => setVer(x.id)}><span><b>{x.titulo}</b><small>{x.sub}</small></span><small className="v3-num">eNPS {x.enps}</small></button>)}</>}</>}</div>);
+}
+
+export function VisaoGeral({ hoje, aoFechar }: { hoje: string; aoFechar: () => void }) {
+  const [tipo, setTipo] = useState<'mensal' | 'anual'>('mensal'), [ref, setRef] = useState(hoje.slice(0, 7)), q = useConsulta<{ visao?: C.Visao }>(`${ROTA}&aba=rh&periodo=${tipo}&ref=${ref}`, { validade: 0 }), V = q.dados?.visao ? C.visao(q.dados.visao) : null;
+  return (<><p className="v3-pp-semana"><span className="v3-seg" role="radiogroup" aria-label="Período">{(['mensal', 'anual'] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={tipo === t} aria-selected={tipo === t} onClick={() => setTipo(t)}>{tipo === t && <span className="v3-seg-marca" />}<span>{t === 'mensal' ? 'Mensal' : 'Anual'}</span></button>)}</span>
+      <span className="v3-pp-mes"><button type="button" className="v3-botao" aria-label="Período anterior" onClick={() => setRef(C.outroPeriodo(tipo, ref, -1))}>‹</button><b>{C.rotuloDoPeriodo(tipo, ref)}</b><button type="button" className="v3-botao" aria-label="Próximo período" disabled={!C.podeAvancar(tipo, ref, hoje)} onClick={() => setRef(C.outroPeriodo(tipo, ref, 1))}>›</button></span></p>
+    {!V ? <p className="v3-cq-estado">{q.erro ? <>Não foi possível ler a visão geral. <button type="button" className="v3-dm-link" onClick={q.recarregar}>Tentar de novo</button></> : 'Lendo o quadro…'}</p> : <><div className="v3-fo-nums v3-ge-nums v3-rh-quatro" style={{ ['--n' as string]: 2 }}>{V.numeros.map((n) => <div key={n.rotulo} className="v3-fo-num"><small>{n.rotulo}</small><b className="v3-num">{n.valor}</b><span>{n.sub}</span></div>)}</div>{V.nota && <p className="v3-cl-apoio">{V.nota}</p>}</>}
+    <p className="v3-fo-pe"><button type="button" className="v3-botao" onClick={aoFechar}>Fechar</button></p></>);
+}
+
+export function DatasDeRh({ perfis, pessoas, aoFechar, aoGravar }: Fim & { perfis: C.Perfil[]; pessoas: { id: string; nome: string }[] }) {
+  const [f, setF] = useState(C.datasVazias), [indo, setIndo] = useState(false), [erro, setErro] = useState(''), [tentou, setTentou] = useState(false), p = C.problemaDasDatas(f);
+  const enviar = async (e: React.FormEvent) => { e.preventDefault(); setTentou(true); if (p || indo) return; setIndo(true); setErro(''); try { await gravar(C.corpoDasDatas(f)); aoGravar('Datas salvas.'); } catch (x) { setErro(mensagemDe(x) || 'Não foi possível salvar.'); setIndo(false); } };
+  return (<form className="v3-fo-form" onSubmit={enviar}><label><b>Pessoa</b><select value={f.pessoa} onChange={(e) => { setF(C.datasDe(perfis.find((x) => x.pessoa_id === e.target.value), e.target.value)); setTentou(false); }}><option value="">Escolha</option>{pessoas.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
+    <div><label><b>Aniversário · dia</b><select value={f.dia} onChange={(e) => setF({ ...f, dia: e.target.value })}><option value="">—</option>{Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label><label><b>Aniversário · mês</b><select value={f.mes} onChange={(e) => setF({ ...f, mes: e.target.value })}><option value="">—</option>{MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label></div>
+    <div><label><b>Entrada na Vybe</b><input type="date" value={f.entrada} onChange={(e) => setF({ ...f, entrada: e.target.value })} /></label><label><b>Saída</b><input type="date" value={f.saida} onChange={(e) => setF({ ...f, saida: e.target.value })} /></label></div>
+    <p className="v3-cl-apoio">{C.NOTA_DAS_DATAS}</p>{((tentou && p) || erro) && <p className="v3-aj-erro" role="alert">{(tentou && p) || erro}</p>}<Pe aoFechar={aoFechar} indo={indo} botao="Salvar datas" /></form>);
+}
+
+export function FolhaDoMes({ hoje, aoFechar }: { hoje: string; aoFechar: () => void }) {
+  const [mes, setMes] = useState(hoje.slice(0, 7)), q = useConsulta<C.Folha>(`/api/painel?area=financeiro&parte=rh&mes=${mes}`, { validade: 120_000 }), F = q.dados ? C.folha(q.dados, mes) : null;
+  return (<><p className="v3-pp-semana"><small>só os donos veem · fonte: extrato do banco</small><span className="v3-pp-mes"><button type="button" className="v3-botao" aria-label="Mês anterior" onClick={() => setMes(C.outroPeriodo('mensal', mes, -1))}>‹</button><b>{C.rotuloDoPeriodo('mensal', mes)}</b><button type="button" className="v3-botao" aria-label="Próximo mês" disabled={!C.podeAvancar('mensal', mes, hoje)} onClick={() => setMes(C.outroPeriodo('mensal', mes, 1))}>›</button></span></p>
+    {!F ? <p className="v3-cq-estado">{q.erro ? <>Extrato: {mensagemDe(q.erro) || 'não respondeu'}. <button type="button" className="v3-dm-link" onClick={q.recarregar}>Tentar de novo</button></> : 'Lendo o extrato…'}</p>
+    : !F.conectado ? <div className="v3-cq-estado v3-mi-estado"><b>{F.motivo}</b><span>{F.texto}</span>{F.passos.length > 0 && <ol>{F.passos.map((t) => <li key={t}>{t}</li>)}</ol>}</div>
+    : <><div className="v3-fo-nums v3-ge-nums" style={{ ['--n' as string]: 3 }}>{F.numeros.map((n) => <div key={n.rotulo} className="v3-fo-num"><small>{n.rotulo}</small><b className="v3-num">{n.valor}</b><span>{n.sub}</span></div>)}</div>
+        {!F.linhas.length ? <p className="v3-cq-estado">{F.vazio}</p> : <div className="v3-rh-lista" role="list">{F.linhas.map((l) => <div key={l.chave} role="listitem"><p><b>{l.nome}</b><em className="v3-num">{l.total}</em></p><small>{l.sub}</small>{l.variacao && <small>{l.variacao}</small>}<small>{l.vale}</small></div>)}</div>}<p className="v3-cl-apoio">{C.NOTA_DA_FOLHA}</p></>}
+    <p className="v3-fo-pe"><button type="button" className="v3-botao" onClick={() => irPara('fin_pessoas')}>Abrir Finanças › Pessoas</button><button type="button" className="v3-botao" onClick={aoFechar}>Fechar</button></p></>);
+}

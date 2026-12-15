@@ -1,0 +1,40 @@
+// Gestão › Conta e equipe no v3 (v3/src/regras/conta.ts).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as C from '../v3/src/regras/conta.ts';
+
+const AGORA = Date.parse('2026-12-11T15:00:00Z'), dias = (n) => new Date(AGORA - n * 864e5).toISOString();
+const p = (id, nome, o = {}) => ({ id, nome, email: `${id}@vybe.invalid`, pode_entrar: true, ativo: true, bloqueado_ate: null, tem_senha: true, ultimo_acesso: dias(0), dono: false, coordenacao: false, ...o });
+const EU = { id: '1', nome: 'Paulo Martins', email: 'p@vybe.invalid', admin: true, dono: true, foto_url: null }, BIA = { id: '2', nome: 'Bia', admin: true, coordenacao: true, foto_url: 'x' };
+const L = [p('1', 'Paulo Martins', { dono: true }), p('2', 'Bia Lima', { coordenacao: true, ultimo_acesso: dias(1) }), p('3', "Caio D'Ávila", { bloqueado_ate: new Date(AGORA + 6e5).toISOString(), ultimo_acesso: dias(6) }), p('4', 'Dara', { tem_senha: false, ultimo_acesso: null }), p('5', 'Edu', { pode_entrar: false, ultimo_acesso: null }), p('6', 'Outro Dono', { dono: true }), p('9', 'Ex', { ativo: false, pode_entrar: false })];
+
+test('conta: o perfil, a senha, a foto e o WhatsApp', () => {
+  assert.deepEqual([C.papelDe(EU), C.papelDe(BIA), C.papelDe({}), C.iniciais('paulo martins neto'), C.titulo(true), C.titulo(false), C.frase(true, L), C.frase(true, null), C.frase(false, L), C.comAcesso(L).map((x) => x.id)], ['dono', 'coordenação', 'time', 'PM', 'Conta e equipe', 'Sua conta', 'a sua conta, os acessos e a equipe · 4 pessoas com acesso', 'a sua conta, os acessos e a equipe', 'a sua foto, a senha, o WhatsApp e o tema', ['1', '2', '3', '6']]);
+  const s = (atual, nova, repete) => C.recusaDaSenha({ atual, nova, repete });
+  assert.deepEqual([s('', 'abcdefgh', 'abcdefgh'), s('velha123', 'curta', 'curta'), s('abcdefgh', 'abcdefgh', 'abcdefgh'), s('velha123', 'novasenha1', 'novasenha2'), s('velha123', 'novasenha1', 'novasenha1'), C.corpoDaSenha({ atual: 'a', nova: 'b', repete: 'b' }), C.erroDaSenha('E-mail ou senha incorretos.'), C.erroDaSenha('Muitas tentativas.'), C.erroDaSenha('')],
+    ['Informe a senha atual.', 'A nova senha precisa de pelo menos 8 caracteres.', 'A nova senha é igual à atual.', 'As duas senhas novas não são iguais.', '', { senha_atual: 'a', senha_nova: 'b' }, 'A senha atual não confere.', 'Muitas tentativas.', 'Não foi possível trocar.']);
+  assert.deepEqual([C.recusaDaFoto({ size: 100, type: 'image/gif' }), C.recusaDaFoto({ size: 3e6, type: 'image/png' }), C.recusaDaFoto({ size: 100, type: 'image/webp' })], ['Use uma imagem PNG, JPG ou WEBP.', 'Imagem grande demais; até 2 MB.', '']);
+  const v = (x, c = false, e = '') => { const r = C.vinculo(x, c, e); return [r.situacao, r.botao, Boolean(r.desligado), r.pendente]; };
+  assert.deepEqual([v(undefined, true), v(undefined, false, 'caiu'), v({ disponivel: false }), v({ disponivel: true, vinculado: true }), v({ disponivel: true, vinculado: false, pode_gerar: true }), v({ disponivel: true, vinculado: false, pode_gerar: false })],
+    [['conferindo…', '', false, false], ['não conferido', 'Tentar de novo', false, false], ['indisponível aqui', 'Conferir', false, false], ['conectado', 'Desconectar', false, false], ['não conectado', 'Conectar', false, true], ['não conectado', 'Conectar', true, false]]);
+  const cod = { codigo: '0123456789abcdef0123', expiraEm: new Date(AGORA + 6e5).toISOString() };
+  assert.deepEqual([C.codigoValido(cod, AGORA), C.codigoValido({ ...cod, codigo: 'xyz' }, AGORA), C.codigoValido(cod, AGORA + 7e5), C.codigoValido(null, AGORA), /^Válido até \d\d:\d\d\. Uso único\./.test(C.notaDoCodigo(cod))], [true, false, false, false, true]);
+  const f = (eu, vv, t = false) => { const x = C.fala(eu, vv, t); return [x.laranja, x.numero, x.frase, x.apoio, x.acoes]; }, liga = C.vinculo({ disponivel: true, vinculado: false, pode_gerar: true }, false, ''), ok = C.vinculo({ disponivel: true, vinculado: true }, false, '');
+  assert.deepEqual([f(EU, liga), f(BIA, ok), f(EU, ok), f(BIA, liga, true), f(BIA, C.vinculo(undefined, true, ''))], [[true, '2', 'coisas faltam na sua conta', 'Seu WhatsApp não está ligado a mim, senhor e falta sua foto.', ['Conectar', 'Escolher a foto']], [false, '', 'Conta em ordem.', 'WhatsApp conferido.', []], [true, '1', 'coisa falta na sua conta', 'Falta sua foto, senhor.', ['Escolher a foto']],
+    [true, '', 'Você vê o painel como o time.', 'Só esconde o que é de quem administra; as permissões continuam as mesmas.', ['Voltar']], [false, '', 'Conferindo sua conta.', '', []]]);
+});
+
+test('conta: a equipe', () => {
+  const R = C.resumoDaEquipe(L, '1');
+  assert.deepEqual([R.cabeca, R.linhas.map((x) => [x.nome, x.papel, x.voce, x.iniciais]), R.vazio, C.resumoDaEquipe([L[0]], '1').vazio.titulo, C.resumoDaEquipe([], '1').vazio.titulo], ['4 com acesso · 2 donos · 1 coordenação · 1 sem senha ainda', [['Outro Dono', 'dono', false, 'OD'], ['Paulo Martins', 'dono', true, 'PM'], ['Bia Lima', 'coordenação', false, 'BL'], ["Caio D'Ávila", '', false, 'CD']], null, 'Só você por aqui', 'Ninguém com acesso ainda']);
+  const l = (i, eu = EU) => { const x = C.linhaDaPessoa(L[i], eu, AGORA); return [x.etiquetas, x.situacao, x.travada, x.principal, x.mais, x.aviso]; };
+  assert.deepEqual([l(0), l(1), l(2), l(3), l(4), l(6)], [[['dono', 'você'], 'liberado · entrou hoje', false, null, [], 'a sua senha se troca no perfil'], [['coordenação'], 'liberado · entrou ontem', false, 'senha', ['bloquear', 'subsolo'], ''], [[], 'liberado · entrou há 6 dias', true, 'destravar', ['senha', 'bloquear', 'subsolo'], ''],
+    [[], 'liberado · sem senha definida', false, 'senha', ['bloquear', 'subsolo'], ''], [[], 'sem acesso · nunca entrou', false, 'liberar', ['senha', 'subsolo'], ''], [[], 'desativado · sem login · no subsolo do Escritório', false, 'reativar', [], '']]);
+  assert.deepEqual([l(5, BIA).slice(3), l(1, BIA).slice(3), C.linhaDaPessoa({ ...L[5], ativo: false }, BIA, AGORA).principal, C.nomeDaAcao('subsolo')], [[null, [], 'só um dono mexe no acesso de outro dono'], [null, [], 'a sua senha se troca no perfil'], null, 'Mandar para o subsolo']);
+  assert.deepEqual([C.corpoDaAcao('liberar', L[4]), C.avisoDaAcao('liberar', L[4]), C.avisoDaAcao('bloquear', L[1]), C.avisoDaAcao('destravar', L[2]), C.perguntaDeBloquear(L[1]).titulo, C.perguntaDeReativar(L[6]).confirmar], [{ acao: 'liberar', email: '5@vybe.invalid' }, 'Acesso liberado para Edu.', 'Bia Lima não entra mais no painel.', "Conta de Caio D'Ávila destravada.", 'Tirar o acesso de Bia Lima?', 'Reativar']);
+  assert.deepEqual([/Edu está sem acesso: definir a senha também libera a entrada no painel\./.test(C.textoDaSenhaDeOutro(L[4])), /também libera/.test(C.textoDaSenhaDeOutro(L[1])), C.recusaDaSenhaDeOutro({ senha: 'curta', repete: 'curta' }), C.recusaDaSenhaDeOutro({ senha: 'umasenha1', repete: 'umasenha2' }), C.recusaDaSenhaDeOutro({ senha: 'umasenha1', repete: 'umasenha1' }), C.corpoDaSenhaDeOutro(L[4], { senha: 'umasenha1', repete: 'umasenha1' })],
+    [true, false, 'A senha precisa de pelo menos 8 caracteres.', 'As duas senhas não são iguais.', '', { acao: 'senha', email: '5@vybe.invalid', senha: 'umasenha1' }]);
+  const n = (nome, email, papel = '') => C.recusaDoNovo({ nome, email, papel });
+  assert.deepEqual([n('', 'a@b.co'), n('Ana', ''), n('Ana', 'ana@'), n('Ana', 'ana@vybe.co'), C.corpoDoNovo({ nome: ' Ana ', email: ' Ana@Vybe.CO ', papel: ' Design ' }), C.avisoDoNovo('Ana', {}), C.avisoDoNovo('Ana', { reativado: true }), C.avisoDoNovo('Ana', { ja_existia: true }), C.recusaDoSubsolo('x'.repeat(301)), C.corpoDoSubsolo(L[1], ' saiu '), C.corpoDeReativar(L[6])],
+    ['Informe o nome do colaborador.', 'Informe o e-mail: é com ele que a pessoa entra no painel.', 'E-mail inválido.', '', { acao: 'criar', nome: 'Ana', email: 'ana@vybe.co', papel: 'Design' }, 'Ana cadastrado. Falta definir a senha.', 'Ana voltou do subsolo.', 'Ana já estava ativo.', 'Motivo: máximo de 300 caracteres.', { acao: 'desativar', id: '2', motivo: 'saiu' }, { acao: 'reativar', id: '9' }]);
+});

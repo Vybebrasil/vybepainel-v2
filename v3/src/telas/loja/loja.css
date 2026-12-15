@@ -1,0 +1,12 @@
+/* LOJA: o catálogo em cartões, o inventário e a carteira. */
+@layer telas {
+  .v3-lj-saldo { color: var(--d3-rotulo); white-space: nowrap; } .v3-lj-saldo b { color: var(--d3-tinta); font-weight: 600; }
+  .v3-lj-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; min-width: 0; } .v3-lj-filtros select { min-height: 32px; max-width: 100%; border-radius: 6px; border: 1px solid var(--d3-divisa); background: var(--d3-veu); color: var(--d3-tinta); font: inherit; padding: 0 8px; }
+  .v3-lj-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; min-width: 0; }
+  .v3-lj-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; padding: 10px; border: 1px solid var(--d3-divisa); border-radius: 8px; min-width: 0; } .v3-lj-item[data-apagado] { opacity: .6; }
+  .v3-lj-item > i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 8px; background: var(--d3-veu); color: var(--d3-tinta); font-style: normal; font-weight: 600; text-transform: uppercase; font-size: var(--d3-fs-apoio); border-bottom: 3px solid var(--d3-divisa); } .v3-lj-item:not([data-raridade='comum']) > i { border-bottom-color: var(--d3-laranja); }
+  .v3-lj-item > div { display: grid; gap: 2px; min-width: 0; } .v3-lj-item b { color: var(--d3-tinta); font-weight: 600; overflow-wrap: anywhere; } .v3-lj-item small { color: var(--d3-rotulo); overflow-wrap: anywhere; }
+  .v3-lj-item > p { grid-column: 1 / -1; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; } .v3-lj-item > p > span { color: var(--d3-tinta); font-weight: 600; }
+  .v3-lj-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 0; min-width: 0; } .v3-lj-linha > span { display: grid; gap: 2px; min-width: 0; } .v3-lj-linha b { color: var(--d3-tinta); font-weight: 600; overflow-wrap: anywhere; } .v3-lj-linha small { color: var(--d3-rotulo); overflow-wrap: anywhere; } .v3-lj-linha b[data-tom='pronto'] { color: var(--d3-pronto); }
+  @media (max-width: 900px) { .v3-lj .v3-hoje-topo-lado .v3-seg, .v3-lj .v3-ge-bloco > header .v3-seg { flex-wrap: wrap; max-width: 100%; } .v3-lj-grade { grid-template-columns: minmax(0, 1fr); } .v3-lj-linha { grid-template-columns: minmax(0, 1fr); } }
+}

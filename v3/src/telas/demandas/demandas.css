@@ -1,0 +1,155 @@
+@layer telas {
+  /* DEMANDAS: o topo, a folha (lista ou calendário) e a coluna de resumo e opções. A janela não rola: rola a lista. */
+  .v3-dm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); grid-template-rows: auto minmax(0, 1fr); gap: 14px; height: 100%; min-height: 540px; }
+  .v3-dm-topo { grid-column: 1 / -1; }
+  .v3-dm > .v3-falha { grid-column: 1 / -1; }
+  .v3-dm:has(> .v3-falha) { grid-template-rows: auto auto minmax(0, 1fr); }
+  .v3-dm-folha { display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; min-height: 0; padding: 14px; gap: 8px; }
+  .v3-dm[data-vista='calendario'] .v3-dm-folha { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  .v3-dm-busca { height: 32px; width: 220px; padding: 0 12px; border-radius: 7px; border: 1px solid transparent; background: var(--d3-fume-escuro); color: var(--d3-fume-texto); outline: none; font-size: var(--d3-fs-apoio); }
+  .v3-dm-busca:focus { border-color: var(--d3-fume-texto); }
+  .v3-dm-busca::placeholder { color: var(--d3-fume-apagado); }
+  .v3-dm-icone { width: 32px; height: 32px; border-radius: 7px; display: grid; place-items: center; background: var(--d3-fume-escuro); color: var(--d3-fume-texto); transition: background var(--d3-mov-rapido) var(--d3-curva); }
+  .v3-dm-icone:hover { background: var(--d3-fume-veu-forte); }
+  .v3-dm-icone svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .v3-dm-topo .v3-dm-filtro { background: var(--d3-fume-escuro); color: var(--d3-fume-texto); height: 32px; border-radius: 7px; }
+  .v3-dm-topo .v3-dm-filtro small, .v3-dm-topo .v3-dm-filtro:not([data-tem]) span, .v3-dm-topo .v3-dm-filtro i { color: var(--d3-fume-apagado); }
+  .v3-dm-topo .v3-dm-filtro[data-tem] { box-shadow: inset 0 0 0 1px var(--d3-fume-texto); }
+  .v3-dm-mes { display: flex; gap: 4px; }
+
+  /* Filtros ativos: a conta, a frase e um chip por filtro, cada um com o próprio ×. */
+  .v3-dm-ativos { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--d3-fs-apoio); color: var(--d3-rotulo); min-height: 26px; }
+  .v3-dm-ativos > b { color: var(--d3-tinta); font-weight: 600; }
+  .v3-dm-chip { padding-right: 4px; background: var(--d3-tinta); color: var(--d3-contra); }
+  .v3-dm-chip button { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; line-height: 1; opacity: .75; }
+  .v3-dm-chip button:hover { opacity: 1; background: rgba(127, 127, 127, .3); }
+  .v3-dm-link { font-size: var(--d3-fs-apoio); font-weight: 600; color: var(--d3-tinta); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--d3-veu-forte); }
+  .v3-dm-link:hover { text-decoration-color: currentColor; }
+  .v3-dm-abrir-filtros { display: none; margin-left: auto; }
+
+  /* Os filtros à vista: nome pequeno, escolha e seta. Com escolha, o filtro acende. */
+  .v3-dm-filtros { display: flex; gap: 6px; flex-wrap: wrap; }
+  .v3-dm-filtro { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 6px; background: var(--d3-veu); font-size: var(--d3-fs-apoio); font-weight: 600; color: var(--d3-tinta); white-space: nowrap; transition: background var(--d3-mov-rapido) var(--d3-curva); }
+  .v3-dm-filtro:hover, .v3-dm-filtro[aria-expanded='true'] { background: var(--d3-veu-forte); }
+  .v3-dm-filtro small { font-weight: 500; color: var(--d3-rotulo); }
+  .v3-dm-filtro span { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+  .v3-dm-filtro:not([data-tem]) span { color: var(--d3-rotulo); font-weight: 500; }
+  .v3-dm-filtro[data-tem] { box-shadow: inset 0 0 0 1px var(--d3-tinta); }
+  .v3-dm-filtro i { font-style: normal; font-size: 9px; color: var(--d3-rotulo); }
+  .v3-dm-modo { display: flex; gap: 4px; padding: 2px 8px 6px; flex-wrap: wrap; }
+  .v3-popover-item[data-vazio] { opacity: .5; }
+
+  /* A lista: caixa de marcar, logo, demanda, status, prazo e tarefas. */
+  .v3-dm-cols, .v3-dm-lin { display: grid; grid-template-columns: 18px 28px minmax(0, 1fr) 176px 92px 62px; align-items: center; gap: 10px; }
+  .v3-dm-cols { padding: 0 6px 6px; border-bottom: 1px solid var(--d3-divisa); font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); }
+  .v3-dm-lin { padding: 5px 6px; border-radius: 7px; font-size: var(--d3-fs-texto); transition: background var(--d3-mov-rapido) var(--d3-curva); }
+  .v3-dm-lin:hover { background: var(--d3-veu); }
+  .v3-dm-lin > input[type='checkbox'] { width: 15px; height: 15px; accent-color: var(--d3-tinta); cursor: pointer; opacity: .35; transition: opacity var(--d3-mov-rapido) var(--d3-curva); }
+  .v3-dm-lin:hover > input[type='checkbox'], .v3-dm-lin > input[type='checkbox']:checked, .v3-dm-lin > input[type='checkbox']:focus-visible { opacity: 1; }
+  .v3-dm-linha[data-marcada] { background: var(--d3-veu); box-shadow: inset 2px 0 0 var(--d3-tinta); }
+  .v3-dm-lin .v3-tf-status { justify-self: start; max-width: 100%; }
+  .v3-dm-nome { min-width: 0; text-align: left; display: grid; grid-template-columns: minmax(0, auto) auto; column-gap: 6px; align-items: baseline; justify-content: start; padding: 1px 0; }
+  .v3-dm-nome b { font-weight: 600; color: var(--d3-tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v3-dm-nome em { font-style: normal; font-size: var(--d3-fs-mini); color: var(--d3-rotulo); }
+  .v3-dm-nome small { grid-column: 1 / -1; font-size: var(--d3-fs-mini); color: var(--d3-rotulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v3-dm-tarefas { font-size: var(--d3-fs-apoio); font-weight: 600; color: var(--d3-rotulo); font-variant-numeric: tabular-nums; }
+  .v3-dm-tarefas[data-ok] { color: var(--d3-pronto); }
+  .v3-dm-lin .v3-tf-datas span[data-tom='perigo'] { color: var(--d3-perigo); background: var(--d3-perigo-veu); }
+  .v3-dm-lin .v3-tf-datas span[data-tom='pronto'] { color: var(--d3-pronto); background: var(--d3-pronto-veu); }
+  .v3-dm-mais { padding: 2px 12px 12px 66px; display: grid; gap: 8px; }
+  .v3-dm-mais p { font-size: var(--d3-fs-apoio); color: var(--d3-texto2); }
+  .v3-dm-mais .v3-tf-mais-acoes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  /* As etapas do pedido: um trilho (traço e nome), não fichas — não são clicáveis. */
+  .v3-dm-etapas { display: flex; gap: 6px; max-width: 420px; margin: 0; padding: 0; list-style: none; cursor: default; user-select: none; }
+  .v3-dm-etapas li { flex: 1 1 0; min-width: 0; padding-top: 6px; border-top: 2px solid var(--d3-veu-forte); font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v3-dm-etapas li[data-feita] { border-top-color: var(--d3-pronto); opacity: .85; }
+  .v3-dm-etapas li[data-agora] { border-top-color: var(--d3-tinta); color: var(--d3-tinta); opacity: 1; }
+  .v3-dm-grupo h3 { text-transform: none; letter-spacing: 0; font-size: var(--d3-fs-apoio); color: var(--d3-tinta); }
+  .v3-dm-grupo h3 .v3-dm-link { margin-left: auto; font-size: var(--d3-fs-mini); }
+  .v3-dm-mais-grupo { margin: 2px 0 6px 62px; }
+  .v3-dm-vazios { padding: 10px 6px; font-size: var(--d3-fs-apoio); color: var(--d3-rotulo); }
+  .v3-dm-pe { justify-content: space-between; }
+  .v3-dm-pe > span { font-weight: 500; }
+
+  /* A barra de lote toma o lugar do pé da folha: não cobre a lista. */
+  .v3-dm-lote { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; background: var(--d3-tinta); color: var(--d3-contra); }
+  .v3-dm-lote > b { font-size: var(--d3-fs-apoio); margin-right: auto; font-variant-numeric: tabular-nums; }
+  .v3-dm-lote .v3-ficha { background: rgba(127, 127, 127, .28); color: inherit; }
+  .v3-dm-lote .v3-ficha:hover, .v3-dm-lote .v3-ficha[aria-expanded='true'] { background: rgba(127, 127, 127, .45); }
+  .v3-dm-lote-data { height: 34px; margin: 2px 8px 6px; padding: 0 10px; border-radius: 6px; border: 1px solid transparent; background: var(--d3-veu); color: var(--d3-tinta); font: inherit; outline: none; }
+  .v3-dm-lote-data:focus { border-color: var(--d3-tinta); }
+
+  /* A coluna: blocos curtos. */
+  .v3-dm-lado { grid-auto-rows: max-content; }
+  .v3-dm-bloco { padding: 12px 14px; display: grid; gap: 8px; }
+  .v3-dm-bloco h2 { font: 600 var(--d3-fs-texto) var(--v3-fonte-titulo); display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .v3-dm-bloco h2 small { font: 500 var(--d3-fs-mini) var(--v3-fonte); color: var(--d3-rotulo); }
+  .v3-dm-numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .v3-dm-numeros button { display: grid; gap: 1px; text-align: left; padding: 8px 10px; border-radius: 7px; background: var(--d3-veu); transition: background var(--d3-mov-rapido) var(--d3-curva); }
+  .v3-dm-numeros button:hover { background: var(--d3-veu-forte); }
+  .v3-dm-numeros button b { font: 600 20px/1.1 var(--v3-fonte-titulo); letter-spacing: -.02em; }
+  .v3-dm-numeros button span { font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); }
+  .v3-dm-numeros button[data-tom='perigo'] b { color: var(--d3-perigo); }
+  .v3-dm-numeros button[aria-checked='true'] { background: var(--d3-tinta); color: var(--d3-contra); }
+  .v3-dm-numeros button[aria-checked='true'] :is(b, span) { color: inherit; }
+  .v3-dm-ordem { display: flex; flex-wrap: wrap; gap: 4px; }
+  .v3-dm-ordem .v3-ficha { height: 24px; padding: 0 8px; font-size: var(--d3-fs-mini); }
+  .v3-dm-nota { font-size: var(--d3-fs-apoio); color: var(--d3-rotulo); }
+  .v3-dm-chave { display: flex; align-items: center; gap: 8px; font-size: var(--d3-fs-apoio); font-weight: 500; cursor: pointer; }
+  .v3-dm-chave input { width: 15px; height: 15px; accent-color: var(--d3-tinta); }
+
+  /* O calendário: sete colunas, as semanas dividem a altura que sobra; nada rola. */
+  .v3-dm-cal { display: grid; grid-template-rows: auto repeat(var(--semanas, 5), minmax(0, 1fr)); min-height: 0; gap: 4px; }
+  .v3-dm-cal-cab, .v3-dm-cal-sem { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; min-height: 0; }
+  .v3-dm-cal-cab span { font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); padding: 0 6px; }
+  .v3-dm-cal-dia { display: grid; grid-auto-rows: max-content; align-content: start; gap: 3px; padding: 5px; border-radius: 7px; background: var(--d3-veu); min-height: 0; overflow: hidden; cursor: pointer; transition: background var(--d3-mov-rapido) var(--d3-curva), box-shadow var(--d3-mov-rapido) var(--d3-curva); }
+  .v3-dm-cal-dia > b { font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); padding: 0 2px; }
+  .v3-dm-cal-dia[data-fora] { background: transparent; box-shadow: inset 0 0 0 1px var(--d3-divisa); }
+  .v3-dm-cal-dia[data-fora] > b { opacity: .5; }
+  .v3-dm-cal-dia[data-hoje] > b { color: var(--d3-contra); background: var(--d3-tinta); border-radius: 4px; justify-self: start; padding: 0 6px; }
+  .v3-dm-cal-dia[data-escolhido] { box-shadow: inset 0 0 0 1.5px var(--d3-tinta); }
+  .v3-dm-cal-dia[data-sobre] { background: var(--d3-veu-forte); box-shadow: inset 0 0 0 1.5px var(--d3-laranja); }
+  .v3-dm-cal-dia[data-gravando] { opacity: .6; }
+  .v3-dm-cal-ficha { display: flex; align-items: center; gap: 5px; min-width: 0; width: 100%; padding: 2px 6px; border-radius: 4px; background: var(--d3-folha); font-size: var(--d3-fs-mini); font-weight: 600; text-align: left; cursor: grab; box-shadow: inset 0 0 0 1px var(--d3-divisa); }
+  .v3-dm-cal-ficha:hover { box-shadow: inset 0 0 0 1px var(--d3-veu-forte); }
+  .v3-dm-cal-ficha:active { cursor: grabbing; }
+  .v3-dm-cal-ficha i, .v3-dm-legenda i, .v3-dm-cal-lista small i { width: 7px; height: 7px; border-radius: 50%; background: var(--cor, var(--d3-meta)); flex: none; }
+  .v3-dm-cal-ficha span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v3-dm-cal-mais { font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); text-align: left; padding: 1px 6px; border-radius: 4px; }
+  .v3-dm-cal-mais:hover { background: var(--d3-veu-forte); color: var(--d3-tinta); }
+  .v3-dm-cal-lista { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: 240px; overflow: auto; scrollbar-width: thin; }
+  .v3-dm-cal-lista button { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; text-align: left; padding: 5px; border-radius: 6px; font-size: var(--d3-fs-apoio); }
+  .v3-dm-cal-lista button:hover { background: var(--d3-veu); }
+  .v3-dm-cal-lista span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--d3-texto2); }
+  .v3-dm-cal-lista b { color: var(--d3-tinta); font-weight: 600; }
+  .v3-dm-cal-lista small { display: flex; align-items: center; gap: 5px; font-size: var(--d3-fs-mini); color: var(--d3-rotulo); }
+  .v3-dm-cal-sem-data { display: grid; gap: 3px; max-height: 190px; overflow: auto; scrollbar-width: thin; }
+  .v3-dm-legenda { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); }
+  .v3-dm-legenda span { display: inline-flex; align-items: center; gap: 5px; }
+
+  /* Telas estreitas: uma coluna, a página rola; no celular os filtros ficam atrás de "Filtros (N)". */
+  @media (max-width: 1180px) {
+    .v3-dm { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; }
+    /* A lista vem primeiro; o resumo e as opções ficam depois dela (no sistema atual a coluna vinha antes e empurrava a lista para baixo). */
+    .v3-dm-folha { order: 2; } .v3-dm-lado { order: 3; overflow: visible; }
+    .v3-dm-lista { overflow: visible; }
+    .v3-dm[data-vista='calendario'] .v3-dm-cal { grid-template-rows: auto repeat(var(--semanas, 5), minmax(86px, auto)); }
+    .v3-dm-numeros { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (max-width: 900px) {
+    .v3-dm-cols { display: none; }
+    .v3-dm-lin { grid-template-columns: 18px 28px minmax(0, 1fr) auto; row-gap: 4px; }
+    .v3-dm-lin > .v3-dm-nome { grid-column: 3 / -1; } .v3-dm-lin > .v3-tf-status { grid-column: 3; } .v3-dm-lin > .v3-tf-datas { grid-column: 4; }
+    .v3-dm-tarefas { display: none; }
+    .v3-dm-mais { padding-left: 44px; }
+    .v3-dm-topo .v3-hoje-topo-lado { width: 100%; } .v3-dm-busca { flex: 1 1 100%; width: auto; }
+  }
+  @media (max-width: 600px) {
+    .v3-dm-abrir-filtros { display: inline-flex; }
+    .v3-dm-filtros:not([data-abertos]) { display: none; }
+    .v3-dm-filtros { flex-direction: column; align-items: stretch; } .v3-dm-filtro { justify-content: space-between; }
+    .v3-dm-ativos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .v3-dm-ativos > span:not(.v3-ficha) { display: none; }
+    .v3-dm-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .v3-dm-cal-ficha span { display: none; } .v3-dm-cal-ficha { justify-content: center; padding: 3px; }
+  }
+}
