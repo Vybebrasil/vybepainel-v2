@@ -1,0 +1,136 @@
+@layer pecas {
+  /* VIDRO: três camadas. O fundo fumê com desfoque, o fio de luz na borda (mais claro em cima, de onde vem a luz) e o
+     reflexo que segue o ponteiro (--mx/--my, escritos por pecas/Vidro.tsx). */
+  .v3-vidro {
+    position: relative; isolation: isolate; border-radius: var(--d3-r-janela);
+    background: var(--d3-fume); color: var(--d3-fume-texto);
+    -webkit-backdrop-filter: var(--v3-desfoque); backdrop-filter: var(--v3-desfoque);
+    box-shadow: 0 30px 60px -34px rgba(0,0,0,.6), 0 2px 6px -2px rgba(0,0,0,.2);
+  }
+  .v3-vidro::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+    background: var(--v3-brilho-borda);
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .v3-vidro[data-reflexo]::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1; opacity: 0;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,.13), transparent 62%);
+    transition: opacity var(--d3-mov-medio) var(--d3-curva);
+  }
+  .v3-vidro[data-reflexo]:hover::after { opacity: 1; }
+  .v3-vidro[data-forte] { background: var(--d3-fume-forte); }
+
+  /* FOLHA: o cartão claro por cima do vidro. */
+  .v3-folha { position: relative; border-radius: var(--d3-r-cartao); background: var(--d3-folha); color: var(--d3-tinta); box-shadow: var(--d3-folha-sombra); }
+  /* No Fumê e no Escuro o cartão é vidro: desfoque atrás e o fio de luz na borda. No Claro continua folha branca. */
+  :is([data-d3-tema="fume"], [data-d3-tema="escuro"]) .v3-folha { -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); box-shadow: var(--d3-folha-sombra), inset 0 0 0 1px var(--d3-borda), inset 0 1px 0 rgba(255, 255, 255, .1); }
+
+  /* BORDA DE LUZ: um cone de luz gira na borda, com um brilho difuso atrás. Só no que pede ação agora. */
+  @property --v3-ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  .v3-borda-luz { --v3-raio-luz: var(--d3-r-janela); position: relative; isolation: isolate; border-radius: var(--v3-raio-luz); }
+  .v3-borda-luz::before, .v3-borda-luz::after {
+    content: ''; position: absolute; inset: -1.5px; border-radius: calc(var(--v3-raio-luz) + 1.5px); pointer-events: none; z-index: -1;
+    background: conic-gradient(from var(--v3-ang), transparent 0 58%, var(--v3-luz-b, #FFD9A8) 72%, var(--v3-luz-c, #FFFFFF) 80%, var(--v3-luz-a, #FF8A3C) 88%, transparent 100%);
+    animation: v3-gira 5.2s linear 1; /* uma volta ao chegar e descansa acesa: girar sem parar redesenha a tela 60 vezes por segundo */
+  }
+  .v3-borda-luz::after { inset: -10px; border-radius: calc(var(--v3-raio-luz) + 10px); filter: blur(22px); opacity: .55; z-index: -2; }
+  .v3-borda-luz > .v3-borda-luz-dentro { position: relative; border-radius: inherit; height: 100%; overflow: hidden; }
+  .v3-borda-luz:hover::before, .v3-borda-luz:hover::after { animation-iteration-count: infinite; }
+  @keyframes v3-gira { to { --v3-ang: 360deg; } }
+  /* Aba em segundo plano: nada gira sem ninguém olhando (casca/Casca.tsx marca html[data-v3-oculto]). */
+  [data-v3-oculto] .v3-borda-luz::before, [data-v3-oculto] .v3-borda-luz::after { animation-play-state: paused; }
+
+  /* BOTÃO */
+  .v3-botao {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px;
+    border-radius: var(--d3-r-botao); font-weight: 600; font-size: var(--d3-fs-texto); white-space: nowrap;
+    background: var(--d3-fume-veu-forte); color: var(--d3-fume-texto);
+    transition: background var(--d3-mov-rapido) var(--d3-curva);
+  }
+  .v3-botao:hover { background: rgba(255,255,255,.26); }
+  .v3-botao[data-tipo='claro'] { background: #FFFFFF; color: var(--d3-acao-texto-fixa); }
+  .v3-botao[data-tipo='claro']:hover { background: #FFF6EF; }
+  .v3-botao[data-tipo='acao'] { background: var(--d3-laranja); color: #FFFFFF; }
+  .v3-botao:disabled { opacity: .5; cursor: default; }
+
+  /* SELO de status: um ponto de cor e o rótulo (o estado nunca é só cor). */
+  .v3-selo { display: inline-flex; align-items: center; gap: 6px; font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); white-space: nowrap; }
+  .v3-selo i { width: 7px; height: 7px; border-radius: 50%; background: var(--cor, var(--d3-meta)); flex: none; }
+
+  /* LINHA VIVA: o gráfico que se desenha, com um ponto de luz percorrendo a curva. */
+  .v3-linha-caixa { position: absolute; inset: 0; }
+  .v3-linha { display: block; width: 100%; height: 100%; overflow: visible; }
+  .v3-linha .eixo { font: 500 11px var(--v3-fonte); fill: var(--v3-meta); text-anchor: middle; }
+  .v3-linha .valor { font: 600 11px var(--v3-fonte); fill: var(--d3-fume-apagado); text-anchor: middle; }
+  .v3-linha .luz { filter: drop-shadow(0 0 6px var(--d3-acao-claro)) drop-shadow(0 0 14px var(--d3-acao-claro)); }
+
+  .v3-esqueleto { border-radius: 6px; background: linear-gradient(90deg, var(--d3-fume-veu), var(--d3-fume-veu-forte), var(--d3-fume-veu)); background-size: 200% 100%; animation: v3-esq 1.3s linear infinite; }
+  @keyframes v3-esq { to { background-position: -200% 0; } }
+}
+@layer pecas {
+  /* JANELA por cima da tela (portões). */
+  .v3-janela-fundo { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(8, 6, 5, .46); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .v3-janela-caixa { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100dvh - 40px); padding: 14px; gap: 12px; }
+  .v3-janela-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 4px 4px 0 8px; }
+  .v3-janela-topo h2 { font: 600 var(--d3-fs-titulo) var(--v3-fonte-titulo); letter-spacing: -.01em; }
+  .v3-janela-topo small { display: block; font-size: var(--d3-fs-apoio); color: var(--d3-fume-apagado); margin-top: 2px; }
+  .v3-janela-x { width: 30px; height: 30px; border-radius: 50%; font-size: 20px; line-height: 1; background: var(--d3-fume-veu); flex: none; }
+  .v3-janela-x:hover { background: var(--d3-fume-veu-forte); }
+  .v3-janela-corpo { min-height: 0; overflow: auto; padding: 16px; scrollbar-width: thin; }
+  .v3-janela-pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 4px 2px 8px; min-width: 0; }
+  .v3-janela-caixa { min-width: 0; max-width: 100%; } .v3-janela-topo, .v3-janela-corpo { min-width: 0; }
+  .v3-janela-pe small { flex: 1 1 140px; min-width: 0; margin-right: auto; font-size: var(--d3-fs-apoio); color: var(--d3-fume-apagado); }
+
+  /* AVISOS no pé da tela. */
+  .v3-avisos { position: fixed; left: 50%; bottom: 18px; z-index: 80; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+  .v3-aviso-linha { pointer-events: auto; display: flex; align-items: center; gap: 14px; max-width: min(560px, 92vw); padding: 10px 16px; border-radius: 8px; background: #17130F; color: #fff; font-size: var(--d3-fs-texto); font-weight: 500; box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .8), inset 0 0 0 1px rgba(255, 255, 255, .12); }
+  .v3-aviso-linha[data-tipo='erro'] { background: #5A1710; }
+  .v3-aviso-linha button { font-weight: 700; color: #FFB38A; white-space: nowrap; }
+
+  /* CAMPO de formulário na folha. */
+  .v3-campo-f { display: grid; gap: 6px; font-size: var(--d3-fs-apoio); font-weight: 600; color: var(--d3-rotulo); }
+  .v3-campo-f em { font-style: normal; font-weight: 500; opacity: .8; margin-left: 6px; }
+  .v3-campo-f p { font-weight: 400; }
+  .v3-campo-f :is(textarea, input, select) { font: 400 var(--d3-fs-texto) var(--v3-fonte); color: var(--d3-tinta); background: var(--d3-veu); border: 1px solid transparent; border-radius: var(--d3-r-caixa); padding: 9px 12px; outline: none; resize: vertical; }
+  .v3-campo-f :is(textarea, input, select):focus { border-color: var(--d3-tinta); }
+  .v3-botao[data-tipo='tinta'] { background: var(--d3-fume-texto); color: var(--d3-fume-contra); }
+  .v3-botao[data-tipo='tinta']:hover { background: var(--d3-fume-texto); opacity: .9; }
+}
+@layer pecas {
+  /* POPOVER ancorado (menu de status, quem faz). */
+  .v3-popover { position: fixed; z-index: 70; padding: 8px; display: grid; gap: 2px; max-height: min(460px, calc(100dvh - 20px)); overflow: auto; scrollbar-width: thin; box-shadow: 0 24px 50px -20px rgba(0, 0, 0, .7), inset 0 0 0 1px var(--d3-borda); }
+  :is([data-d3-tema="fume"], [data-d3-tema="escuro"]) .v3-popover { background: var(--d3-cartao); }
+  .v3-popover h3 { font: 600 var(--d3-fs-mini) var(--v3-fonte); letter-spacing: .04em; text-transform: uppercase; color: var(--d3-rotulo); padding: 6px 8px 4px; display: flex; justify-content: space-between; gap: 8px; }
+  .v3-popover h3 small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .v3-popover-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 8px; border-radius: 6px; font-size: var(--d3-fs-texto); transition: background var(--d3-mov-rapido) var(--d3-curva); }
+  .v3-popover-item:hover, .v3-popover-item:focus-visible { background: var(--d3-veu); }
+  .v3-popover-item i { width: 8px; height: 8px; border-radius: 50%; background: var(--cor, var(--d3-meta)); flex: none; }
+  .v3-popover-item em { margin-left: auto; font-style: normal; font-size: var(--d3-fs-mini); color: var(--d3-rotulo); }
+  .v3-popover-item[aria-current='true'] { font-weight: 600; }
+  .v3-popover hr { border: 0; height: 1px; background: var(--d3-divisa); margin: 4px 0; }
+  .v3-popover input[type='search'] { height: 32px; width: 100%; padding: 0 10px; border-radius: 6px; border: 1px solid transparent; background: var(--d3-veu); color: var(--d3-tinta); outline: none; font: inherit; }
+  .v3-popover input[type='search']:focus { border-color: var(--d3-tinta); }
+  .v3-popover p { font-size: var(--d3-fs-apoio); color: var(--d3-rotulo); padding: 2px 8px 6px; }
+  .v3-popover label.v3-popover-item { cursor: pointer; }
+  .v3-popover-pe { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 4px 2px; }
+  .v3-popover .v3-botao { height: 30px; background: var(--d3-tinta); color: var(--d3-contra); }
+}
+@layer pecas {
+  .v3-confirmar-texto { color: var(--d3-texto2); margin-bottom: 10px; }
+  .v3-botao[data-tipo='perigo'] { background: #B42318; color: #fff; }
+  .v3-botao[data-tipo='perigo']:hover { background: #9A1D14; }
+}
+@layer pecas {
+  /* "Ordem e próximo passo" */
+  .v3-fluxo-modos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .v3-fluxo-modos button { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 7px; background: var(--d3-veu); transition: background var(--d3-mov-rapido) var(--d3-curva); }
+  .v3-fluxo-modos button[aria-checked='true'] { background: var(--d3-tinta); color: var(--d3-contra); }
+  .v3-fluxo-modos b { font-weight: 600; font-size: var(--d3-fs-texto); } .v3-fluxo-modos small { font-size: var(--d3-fs-mini); opacity: .75; }
+  .v3-fluxo-h { font: 600 var(--d3-fs-mini) var(--v3-fonte); letter-spacing: .04em; text-transform: uppercase; color: var(--d3-rotulo); margin: 14px 0 6px; }
+  .v3-fluxo-lista { display: grid; gap: 2px; }
+  .v3-fluxo-lista li { display: grid; grid-template-columns: 20px minmax(0, 1fr) 16px minmax(0, 1fr); align-items: center; gap: 8px; padding: 5px 0; font-size: var(--d3-fs-apoio); }
+  .v3-fluxo-lista small, .v3-fluxo-lista em { color: var(--d3-rotulo); font-style: normal; }
+  .v3-fluxo-lista select { height: 28px; border-radius: 6px; border: 1px solid transparent; background: var(--d3-veu); color: var(--d3-tinta); font: 600 var(--d3-fs-apoio) var(--v3-fonte); padding: 0 6px; min-width: 0; }
+  .v3-fluxo-lista option { background: var(--d3-cartao); color: var(--d3-tinta); }
+  img.v3-tf-foto { object-fit: cover; }
+}

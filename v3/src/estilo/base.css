@@ -1,0 +1,54 @@
+/* Vybe OS v3 · base. Ordem das camadas declarada uma vez: quem vem depois ganha, sem !important e sem briga de força.
+   tokens: as cores e medidas --d3-* (uma fonte só) · base: o chão da página · pecas: vidro, botão, número ·
+   casca: trilho, topo, janela · telas: cada módulo. */
+@layer tokens, base, pecas, casca, telas;
+
+@layer base {
+  /* Cantos mais retos (Paulo, 10/12: "as coisas podem ser um pouco menos arredondadas"): os raios nomeados valem menos
+     só no v3; a fonte dos tokens (padrao-v2/0-d3-base.css) é a do sistema atual e fica como está. */
+  /* O texto de apoio sobre o vidro. O --d3-fume-meta é cor de marca (contraste 2,2 no Claro): texto pequeno usa este. */
+  :root { --v3-meta: rgba(255, 255, 255, .76); } [data-d3-tema="claro"] { --v3-meta: rgba(31, 29, 26, .68); }
+  :root { --d3-r-cartao: 10px; --d3-r-janela: 14px; --d3-r-ilha: 10px; --d3-r-caixa: 7px; --d3-r-botao: 6px; }
+  :root {
+    /* Movimento do v3: as molas ficam em motor/movimento.ts; aqui só o que o CSS anima sozinho. */
+    --v3-fonte: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --v3-fonte-titulo: 'Inter Tight', 'Inter', system-ui, sans-serif;
+    --v3-trilho: 76px;
+    --v3-desfoque: blur(26px) saturate(1.35);
+    --v3-brilho-borda: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,.04) 42%, rgba(255,255,255,.1));
+  }
+  /* Cartão por tema (Paulo, 03/12/2026: "no escuro os cartões não deviam ficar escuros? e no fumê, fumê?"): branco só no
+     Claro. No Escuro vale a folha escura do padrão; no Fumê, a mesma letra clara sobre um vidro fumê quente. */
+  [data-d3-tema="fume"] .d3-tema {
+    --d3-folha: rgba(30, 25, 21, .5); --d3-cartao: #2B2520; --d3-folha-leve: #241F1B; --d3-folha-sombra: 0 18px 34px -24px rgba(0, 0, 0, .7);
+    --d3-borda: rgba(255, 255, 255, .14); --d3-linha: rgba(255, 255, 255, .09);
+  }
+  /* Escuro mais escuro (Paulo, 03/12/2026: "o modo escuro tá quase igual ao fumê, deixa mais escuro mesmo"): fundo quase
+     preto e neutro, sem a luz quente do Fumê; vidro e cartão em grafite. */
+  [data-d3-tema="escuro"] {
+    --d3-tema-fundo: #08080A;
+    --d3-ambiente: radial-gradient(55% 60% at 12% 0%, #1A1B20 0%, rgba(26,27,32,0) 70%), radial-gradient(50% 55% at 100% 100%, #15120F 0%, rgba(21,18,15,0) 70%), #08080A;
+    --d3-ambiente-veu: rgba(0, 0, 0, .5);
+    --d3-fume: rgba(16, 16, 18, .78); --d3-fume-forte: rgba(12, 12, 14, .92); --d3-fume-escuro: rgba(0, 0, 0, .46); --d3-fume-borda: rgba(255, 255, 255, .13);
+  }
+  [data-d3-tema="escuro"] .d3-tema { --d3-folha: rgba(22, 22, 25, .9); --d3-cartao: #161619; --d3-folha-leve: #121214; --d3-folha-sombra: 0 18px 34px -22px rgba(0, 0, 0, .95); }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; font: 400 var(--d3-fs-texto)/1.45 var(--v3-fonte); color: var(--d3-fume-texto);
+    background: var(--d3-tema-fundo); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+    overflow: hidden;
+  }
+  #raiz { height: 100%; }
+  h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+  ul, ol { list-style: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  input { font: inherit; color: inherit; }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--d3-fume-texto); outline-offset: 2px; border-radius: 4px; }
+  .v3-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .v3-num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1, 'cv11' 1; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001s; animation-iteration-count: 1; transition-duration: .001s; }
+  }
+}

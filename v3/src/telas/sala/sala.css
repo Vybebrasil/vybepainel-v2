@@ -1,0 +1,11 @@
+/* MINHA SALA: a faixa da sala, o humor, o foco, a cor e o seu dia (o quarto 3D entra depois). */
+@layer telas {
+  button.v3-sl-tira { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .v3-sl-rostos { display: inline-flex; } .v3-sl-rostos i { display: grid; place-items: center; width: 28px; height: 28px; margin-left: -6px; border-radius: 50%; background: var(--d3-veu); border: 2px solid var(--d3-divisa); color: var(--d3-tinta); font-style: normal; font-weight: 600; font-size: 10px; } .v3-sl-rostos i:first-child { margin-left: 0; } .v3-sl-rostos i[data-fala] { border-color: var(--d3-pronto); }
+  .v3-sl-quarto[data-cor] { border-top: 4px solid var(--sala); }
+  .v3-sl-linha { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--d3-divisa); min-width: 0; } .v3-sl-linha > b { color: var(--d3-tinta); font-weight: 600; min-width: 92px; } .v3-sl-linha small { color: var(--d3-rotulo); overflow-wrap: anywhere; } .v3-sl-linha .v3-seg { flex-wrap: wrap; max-width: 100%; }
+  .v3-sl-3d .v3-ce-ajuda { top: auto; bottom: 10px; left: auto; right: 10px; max-width: min(520px, calc(100% - 170px)); } .v3-sl-3d .sala-nome small { font-weight: 500; opacity: .8; }
+  .v3-sl-decorar { border: 1px solid var(--d3-laranja); } .v3-sl-barra { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 10px 0; padding: 8px 10px; border-radius: 8px; background: var(--d3-veu); min-width: 0; } .v3-sl-barra b { color: var(--d3-tinta); font-weight: 600; } .v3-sl-barra span { color: var(--d3-rotulo); flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+  .v3-sl-pecas { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; } .v3-sl-pecas .v3-ficha { display: inline-flex; gap: 6px; align-items: baseline; cursor: pointer; max-width: 100%; } .v3-sl-pecas .v3-ficha b { font-weight: 600; overflow-wrap: anywhere; } .v3-sl-pecas .v3-ficha small { color: var(--d3-rotulo); } .v3-sl-pecas .v3-ficha[aria-disabled='true'] { opacity: .55; } .v3-sl-decorar .v3-fo-pe { flex-wrap: wrap; }
+  .v3-sl-visitar { min-height: 32px; max-width: 220px; border-radius: 6px; border: 1px solid var(--d3-divisa); background: var(--d3-veu); color: var(--d3-tinta); font: inherit; padding: 0 8px; }
+}

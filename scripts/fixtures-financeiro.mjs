@@ -199,7 +199,7 @@ async function banco() {
   pronto = (async () => {
     const { db, sql } = conexao();
     const hoje = hojeBahia(), nMeses = Math.max(1, Math.min(24, Number(process.env.DEMO_FIN_MESES) || 14));
-    await db.exec(`CREATE TABLE vybe_pessoas (id bigint PRIMARY KEY, nome text); INSERT INTO vybe_pessoas VALUES (1,'Operador de teste');
+    await db.exec(`CREATE TABLE vybe_pessoas (id bigint PRIMARY KEY, nome text, ativo boolean DEFAULT true); INSERT INTO vybe_pessoas VALUES (1,'Operador de teste');
       CREATE TABLE vybe_clientes (id bigint PRIMARY KEY, nome text, ativo boolean DEFAULT true, nao_e_cliente boolean DEFAULT false);
       CREATE TABLE vybe_cliente_contratos (id serial PRIMARY KEY, cliente_id bigint, valor_mensal numeric, inicio date, renovacao date, status text, observacao text,
         atualizado_em timestamptz DEFAULT now(), atualizado_por bigint);
