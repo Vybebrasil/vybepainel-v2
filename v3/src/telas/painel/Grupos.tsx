@@ -6,21 +6,20 @@ import { motion } from 'motion/react';
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { avisar } from '../../casca/avisos';
 import { abrirCadastro } from '../../casca/criarEstado';
-import { mensagemDe } from '../../dados/acoes';
 import { useClientes } from '../../dados/clientes';
-import { ajustarPeca, atualizarPecas, gravarNaPeca, usePecas } from '../../dados/pecas';
+import { usePecas } from '../../dados/pecas';
 import { useHoje } from '../../dados/relogio';
 import { useSessao } from '../../dados/sessao';
 import { chega } from '../../motor/movimento';
 import { Filtro, Opcoes } from '../../pecas/Filtro';
 import { Logo } from '../../pecas/Logo';
+import { BrutoDaLinha } from '../../pecas/BrutoDaLinha';
 import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import { ROTULO_CARTEIRA, criarCarteira, marcarIntervalo, type Carteira } from '../../regras/demandas.ts';
 import type { Peca } from '../../regras/fila.ts';
 import * as G from '../../regras/grupos.ts';
-import { corpoDaCaptacao } from '../../regras/peca.ts';
 import { Lote } from '../demandas/Lote';
-import { DataDaLinha, DonoDaLinha, StatusDaLinha, useFluxos } from '../hoje/Controles';
+import { CaptacaoDaLinha, DataDaLinha, DonoDaLinha, StatusDaLinha, useFluxos } from '../hoje/Controles';
 import { abrirPeca } from '../peca/aberta';
 
 const cor = (c?: string): CSSProperties => ({ ['--cor' as string]: c || undefined });
@@ -81,22 +80,19 @@ export function Grupos({ aoLinha }: { aoLinha: (texto: string) => void }) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([G.csv(lista, quadro)], { type: 'text/csv;charset=utf-8' })); a.download = G.nomeDoArquivo(g.nome);
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
-  const trocarCaptacao = async (d: Peca, c: string) => {
-    try { await gravarNaPeca(corpoDaCaptacao(d.id, c)); ajustarPeca(d.id, { captacao_chave: c }); avisar('✓ Captação atualizada', { ms: 3500 }); void atualizarPecas(); }
-    catch (e) { avisar(`Não foi possível salvar: ${mensagemDe(e)}`, { tipo: 'erro' }); }
-  };
   // A coluna Arquivo: o olhinho, a miniatura e o envio (pecas/ArquivoDaLinha).
   const arquivo = useColunaDeArquivo(aVista, { ligado: colunas.arquivo });
   const copiarId = (id: string) => { void navigator.clipboard?.writeText(id).then(() => avisar(`ID ${id} copiado`, { ms: 2500 })).catch(() => avisar('Não deu para copiar o ID.', { tipo: 'erro' })); };
 
   // As colunas da tabela, na ordem; a largura de cada uma monta a grade das linhas.
   const cols: [string, string][] = [['marcar', '22px'], ...(colunas.id ? [['id', '62px'] as [string, string]] : []), ['nome', 'minmax(160px, 1.6fr)'], ['cliente', 'minmax(120px, 1fr)'], ...(colunas.formato ? [['formato', '86px'] as [string, string]] : []), ['status', '168px'],
-    ...(colunas.captacao && !demandas ? [['captacao', '128px'] as [string, string]] : []), ...(colunas.arquivo ? [['arquivo', '96px'] as [string, string]] : []), ['prazo_iso', '78px'], ['veiculacao_iso', '82px'], ['responsavel', '96px'], ...(colunas.extras ? [['prioridade', '84px'], ['cadastrado_por', '110px'], ['criado_em', '116px']] as [string, string][] : [])];
+    ...(colunas.captacao && !demandas ? [['captacao', '172px'] as [string, string]] : []), ...(colunas.bruto && !demandas ? [['bruto', '92px'] as [string, string]] : []), ...(colunas.arquivo ? [['arquivo', '96px'] as [string, string]] : []), ['prazo_iso', '78px'], ['veiculacao_iso', '82px'], ['responsavel', '96px'], ...(colunas.extras ? [['prioridade', '84px'], ['cadastrado_por', '110px'], ['criado_em', '116px']] as [string, string][] : [])];
   const grade = { gridTemplateColumns: cols.map(([, w]) => w).join(' ') };
   // A largura mínima da tabela: com todas as colunas ligadas ela passa da folha e rola de lado, cabeçalho e linhas juntos.
   const larguraMinima = cols.reduce((t, [, w]) => t + (Number(/(\d+)px/.exec(w)?.[1]) || 0), 0) + (cols.length - 1) * 10 + 12;
   const cabecalho = (id: string) => (id === 'marcar'
     ? <span key={id}><input type="checkbox" checked={todasMarcadas} aria-label="Marcar todas deste recorte" title="Marcar o recorte inteiro, não só as linhas à mostra" onChange={marcarRecorte} /></span>
+    : id === 'bruto' ? <span key={id} role="columnheader" className="v3-gr-cab-txt" title="A pasta do material bruto da peça">Bruto</span>
     : id === 'arquivo' ? <span key={id} role="columnheader" className="v3-gr-cab-txt" title={G.DICA_DA_COLUNA}>Arquivo</span>
     : <button key={id} type="button" role="columnheader" aria-sort={ordem.campo === id ? (ordem.desc ? 'descending' : 'ascending') : 'none'} title={G.dicaDaOrdem(id, ordem, quadro)} onClick={() => setPrefs((p) => ({ ...p, ordem: G.tocarNaOrdem(p.ordem, id) }))}>{G.cabecalhoDe(id, quadro)}{ordem.campo === id ? (ordem.desc ? ' ↓' : ' ↑') : ''}</button>);
   const celula = (d: Peca, id: string) => {
@@ -107,10 +103,8 @@ export function Grupos({ aoLinha }: { aoLinha: (texto: string) => void }) {
     if (id === 'cliente') return <span key={id} className="v3-gr-cli" title={d.clientes.join(', ') || 'Sem cliente'}><Logo nome={d.clientes[0] || '?'} /><span>{d.clientes[0] || 'Sem cliente'}{d.clientes.length > 1 ? ` +${d.clientes.length - 1}` : ''}</span></span>;
     if (id === 'formato') return <span key={id} className="v3-gr-txt">{d.formato || '—'}</span>;
     if (id === 'status') return <span key={id}><StatusDaLinha d={d} catalogo={statusDe[d.origem]} fluxo={fluxos.dados?.fluxo?.boards?.[quadroDe[d.origem]]} /></span>;
-    if (id === 'captacao') return (
-      <span key={id}><Filtro nome="" valor={d.captacao || ''} vazio="—" largura={230} dica="Trocar captação">
-        {(fechar) => (<><h3>Captação<small>agora: {d.captacao || '—'}</small></h3>{captacaoDe.filter((o) => o.ativa !== false || o.chave === d.captacao_chave).map((o) => <button key={o.chave} type="button" className="v3-popover-item" style={cor(o.cor)} aria-current={o.chave === d.captacao_chave} onClick={() => { fechar(); void trocarCaptacao(d, o.chave); }}><i aria-hidden="true" />{o.rotulo}<em>{o.chave === d.captacao_chave ? '✓' : ''}</em></button>)}{!captacaoDe.length && <p>Nenhuma captação no catálogo.</p>}</>)}
-      </Filtro></span>);
+    if (id === 'captacao') return <span key={id}><CaptacaoDaLinha d={d} /></span>;
+    if (id === 'bruto') return <BrutoDaLinha key={id} d={d} />;
     if (id === 'arquivo') return <Fragment key={id}>{arquivo.celula(d, true)}</Fragment>;
     if (id === 'prazo_iso' || id === 'veiculacao_iso') return <span key={id} className="v3-tf-datas"><DataDaLinha d={d} campo={id === 'prazo_iso' ? 'prazo' : 'veiculacao'} hoje={hoje} semRotulo /></span>;
     if (id === 'responsavel') return <span key={id}><DonoDaLinha d={d} pessoas={pessoas} /></span>;
@@ -133,7 +127,7 @@ export function Grupos({ aoLinha }: { aoLinha: (texto: string) => void }) {
           {([['todos', 'Todos'], ['sem', 'Sem responsável'], ['vencidas', 'Vencidas']] as const).map(([id, nome]) => <button key={id} type="button" className="v3-ficha" aria-pressed={recorte === id} onClick={() => setRecorte(id)}>{nome} <b className="v3-num">{contas[id]}</b></button>)}
         </div>
         <Filtro nome="Colunas" valor="" vazio="" largura={280} dica="Escolher as colunas da tabela">
-          {() => (<><h3>Colunas</h3>{G.MENU_DE_COLUNAS.filter(([k]) => !demandas || k !== 'captacao').map(([k, nome]) => <label key={k} className="v3-popover-item"><input type="checkbox" checked={colunas[k]} onChange={(e) => setPrefs((p) => ({ ...p, colunas: { ...p.colunas, [k]: e.target.checked } }))} />{nome}</label>)}</>)}
+          {() => (<><h3>Colunas</h3>{G.MENU_DE_COLUNAS.filter(([k]) => !demandas || (k !== 'captacao' && k !== 'bruto')).map(([k, nome]) => <label key={k} className="v3-popover-item"><input type="checkbox" checked={colunas[k]} onChange={(e) => setPrefs((p) => ({ ...p, colunas: { ...p.colunas, [k]: e.target.checked } }))} />{nome}</label>)}</>)}
         </Filtro>
         <button type="button" className="v3-ficha" role="switch" aria-checked={ordem.campo === 'status'} aria-pressed={ordem.campo === 'status'} title="Ordenar a lista pelo status" onClick={() => setPrefs((p) => ({ ...p, ordem: p.ordem.campo === 'status' ? G.ORDEM_PADRAO : { campo: 'status', desc: false } }))}>Por status</button>
       </div>

@@ -11,6 +11,7 @@ import { useSessao } from '../../dados/sessao';
 import { perguntar } from '../../pecas/Confirmar';
 import { Janela } from '../../pecas/Janela';
 import { Logo } from '../../pecas/Logo';
+import { BrutoDaLinha } from '../../pecas/BrutoDaLinha';
 import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import { baseDaCoordenacao, cargaDoTime, timeDaCoordenacao } from '../../regras/coordenacao.ts';
 import { marcarIntervalo } from '../../regras/demandas.ts';
@@ -69,7 +70,7 @@ export function Fila({ aba, aoAba, acao, doDia, dias, f, aoFechar }: { aba: F.Ab
   if (pecaAberta) return null;
 
   return (
-    <Janela titulo={aba === 'acao' ? 'Requer ação' : 'Vence hoje'} sub={F.subtitulo(aba, dias, dataDeHoje(hoje), dHoje.vencidas)} aoFechar={fechar} largura={980}
+    <Janela titulo={aba === 'acao' ? 'Requer ação' : 'Vence hoje'} sub={F.subtitulo(aba, dias, dataDeHoje(hoje), dHoje.vencidas)} aoFechar={fechar} largura={1120}
       pe={selecionadas.length > 0 ? <Lote quadro="conteudo" itens={selecionadas} catalogo={statusDe.conteudo} pessoas={pessoas} opcoes={opcoesDe.conteudo} grupos={ORDEM_DOS_GRUPOS} captacoes={captacaoDe} aoLimpar={() => setMarcadas([])} /> : undefined}>
       <div className="v3-fi">
         <div className="v3-fi-abas" role="tablist" aria-label="Qual fila">
@@ -93,6 +94,7 @@ export function Fila({ aba, aoAba, acao, doDia, dias, f, aoFechar }: { aba: F.Ab
                       <i className="v3-fi-marca" style={cor(COR_DO_MOTIVO[m])} title={d.operational_risk?.reason || F.rotuloDoMotivo(m)} aria-label={F.rotuloDoMotivo(m)} />
                       <Logo nome={d.clientes[0] || '?'} />
                       <button type="button" className="v3-pn-nome" title={`Abrir ${d.nome}`} onClick={() => abrirPeca(d.id)}><b>{titulo(d)}</b><span>{F.apoioDaLinha(d)}</span></button>
+                      <BrutoDaLinha d={d} />
                       {arquivo.celula(d)}
                       <StatusDaLinha d={d} catalogo={statusDe.conteudo} fluxo={fluxos.dados?.fluxo?.boards?.[quadroDe.conteudo]} />
                       <span className="v3-fi-data" data-tom={q.tom || undefined}><b className="v3-num">{diaMes(data) || '—'}</b><small>{q.texto}</small></span>

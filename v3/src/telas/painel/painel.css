@@ -232,7 +232,12 @@
 
 @layer telas {
   /* A caixa de marcar do cartão da Semana e a janela da fila. */
-  .v3-pn-cols, .v3-pn-lin { grid-template-columns: 16px 44px 28px minmax(0, 1fr) 76px 92px 168px 104px 96px; }
+  .v3-pn-cols, .v3-pn-lin { grid-template-columns: 16px 44px 28px minmax(0, 1fr) 76px 92px 92px 168px 104px 96px; }
+  /* Na tela média o nome vale mais que a trilha (as etapas aparecem ao abrir a linha). */
+  @media (min-width: 901px) and (max-width: 1650px) {
+    .v3-pn-cols, .v3-pn-lin:not([data-compacto]) { grid-template-columns: 16px 34px 28px minmax(0, 1fr) 88px 84px 132px 92px 84px; gap: 8px; }
+    .v3-pn-cols > :nth-child(5), .v3-pn-lin:not([data-compacto]) > .v3-fl-trilha { display: none; }
+  }
   /* As duas datas, uma sobre a outra; clicar muda ali mesmo. */
   .v3-pn-lin:not([data-compacto]) > .v3-tf-datas { flex-direction: column; gap: 2px; } .v3-pn-lin > .v3-tf-datas button { padding: 1px 7px; text-align: left; }
   .v3-pn-lin > .v3-tf-datas .v3-tf-data-campo { width: 100%; min-width: 0; padding: 0 4px; }
@@ -248,7 +253,7 @@
   .v3-fi-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 14px; min-height: 0; }
   .v3-fi-lista { min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--d3-veu-forte) transparent; }
   .v3-fi-lista ul { margin: 0; padding: 0; list-style: none; }
-  .v3-fi-lin { display: grid; grid-template-columns: 16px 8px 28px minmax(0, 1fr) 92px 170px 110px; align-items: center; gap: 9px; padding: 5px 6px; border-radius: 7px; }
+  .v3-fi-lin { display: grid; grid-template-columns: 16px 8px 28px minmax(0, 1fr) 84px 84px 132px 100px; align-items: center; gap: 9px; padding: 5px 6px; border-radius: 7px; }
   .v3-fi-lin + .v3-fi-lin { box-shadow: 0 -1px 0 var(--d3-divisa); }
   .v3-fi-lin:hover { background: var(--d3-veu); }
   .v3-fi-lin[data-marcada] { background: var(--d3-veu); box-shadow: inset 2px 0 0 var(--d3-tinta); }
@@ -268,10 +273,10 @@
     .v3-pn-lin { grid-template-columns: 16px 28px minmax(0, 1fr) auto; }
     .v3-pn-lin > .v3-pn-marcar { grid-column: 1; grid-row: 1; } .v3-pn-lin > span:has(.v3-tf-foto), .v3-pn-lin > span[title]:nth-of-type(2) { grid-column: 2; }
     .v3-pn-lin > .v3-pn-nome { grid-column: 3; grid-row: 1; } .v3-pn-lin > .v3-tf-quem { grid-column: 4; grid-row: 1; }
-    .v3-pn-lin > .v3-tf-status { grid-column: 3; grid-row: 2; } .v3-pn-lin > .v3-pn-quando { grid-column: 4; grid-row: 2; } .v3-pn-lin > .v3-arq { grid-column: 3 / -1; grid-row: 3; }
+    .v3-pn-lin > .v3-tf-status { grid-column: 3; grid-row: 2; } .v3-pn-lin > .v3-pn-quando { grid-column: 4; grid-row: 2; } .v3-pn-lin > .v3-bru { grid-column: 3; grid-row: 3; } .v3-pn-lin > .v3-arq { grid-column: 4; grid-row: 3; }
     .v3-fi-corpo { grid-template-columns: minmax(0, 1fr); } .v3-fi-lado { order: -1; max-height: 120px; }
     .v3-fi-lin { grid-template-columns: 16px 8px minmax(0, 1fr) auto; row-gap: 3px; } .v3-fi-lin > .v3-tf-foto, .v3-fi-lin > img { display: none; }
-    .v3-fi-lin > .v3-tf-status { grid-column: 3; grid-row: 2; } .v3-fi-lin > .v3-fi-data { grid-column: 4; grid-row: 1 / 3; } .v3-fi-lin > .v3-arq { grid-column: 3 / -1; grid-row: 3; }
+    .v3-fi-lin > .v3-tf-status { grid-column: 3; grid-row: 2; } .v3-fi-lin > .v3-fi-data { grid-column: 4; grid-row: 1 / 3; } .v3-fi-lin > .v3-bru { grid-column: 3; grid-row: 3; } .v3-fi-lin > .v3-arq { grid-column: 4; grid-row: 3; }
   }
 }
 
@@ -295,7 +300,7 @@
   .v3-pc-semana small { flex: 1 1 100%; font-size: 9px; font-weight: 600; color: var(--d3-rotulo); }
   .v3-pc-semana i { width: 6px; height: 6px; border-radius: 50%; background: var(--cor, var(--d3-meta)); }
   .v3-pc ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
-  .v3-pc-lin { display: grid; grid-template-columns: 64px auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 5px 4px; border-radius: 6px; }
+  .v3-pc-lin { display: grid; grid-template-columns: 64px auto auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 5px 4px; border-radius: 6px; }
   /* O cartão é estreito: o nome tem a linha dele; arquivo, status e quem ficam na de baixo. */
   .v3-pc-lin > .v3-pc-quando { grid-row: 1 / 3; align-self: start; padding-top: 3px; } .v3-pc-lin > :nth-child(2) { grid-column: 2 / -1; }
   .v3-pc-lin:hover { background: var(--d3-veu-forte); }

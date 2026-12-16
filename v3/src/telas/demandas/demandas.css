@@ -60,10 +60,6 @@
   .v3-dm-mais p { font-size: var(--d3-fs-apoio); color: var(--d3-texto2); }
   .v3-dm-mais .v3-tf-mais-acoes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   /* As etapas do pedido: um trilho (traço e nome), não fichas — não são clicáveis. */
-  .v3-dm-etapas { display: flex; gap: 6px; max-width: 420px; margin: 0; padding: 0; list-style: none; cursor: default; user-select: none; }
-  .v3-dm-etapas li { flex: 1 1 0; min-width: 0; padding-top: 6px; border-top: 2px solid var(--d3-veu-forte); font-size: var(--d3-fs-mini); font-weight: 600; color: var(--d3-rotulo); opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .v3-dm-etapas li[data-feita] { border-top-color: var(--d3-pronto); opacity: .85; }
-  .v3-dm-etapas li[data-agora] { border-top-color: var(--d3-tinta); color: var(--d3-tinta); opacity: 1; }
   .v3-dm-grupo h3 { text-transform: none; letter-spacing: 0; font-size: var(--d3-fs-apoio); color: var(--d3-tinta); }
   .v3-dm-grupo h3 .v3-dm-link { margin-left: auto; font-size: var(--d3-fs-mini); }
   .v3-dm-mais-grupo { margin: 2px 0 6px 62px; }

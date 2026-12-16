@@ -7,6 +7,7 @@ import { abrirCadastro } from '../../casca/criarEstado';
 import { irPara } from '../../casca/rota';
 import { usePecas } from '../../dados/pecas';
 import { chega } from '../../motor/movimento';
+import { BrutoDaLinha } from '../../pecas/BrutoDaLinha';
 import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import * as C from '../../regras/clientes.ts';
 import { marcarIntervalo } from '../../regras/demandas.ts';
@@ -37,11 +38,12 @@ export function Operacao({ l, itens, hoje, qual }: { l: C.Linha; itens: Peca[]; 
           : <span role="radiogroup" aria-label="Mostrar" className="v3-fo-fichas"><button type="button" role="radio" className="v3-ficha" aria-checked={!concluidos} onClick={() => setConcluidos(false)}>Abertos <b className="v3-num">{D.abertos}</b></button><button type="button" role="radio" className="v3-ficha" aria-checked={concluidos} onClick={() => setConcluidos(true)}>Concluídos <b className="v3-num">{D.concluidos}</b></button></span>}</div></div>
       {!lista.length ? <div className="v3-vazio"><b>{vazio[0]}</b>{vazio[1] && <span>{vazio[1]}</span>}{qual === 'conteudo' ? recorte !== 'todas' && <button type="button" className="v3-botao" onClick={() => setRecorte('todas')}>Ver todos</button> : !concluidos && <button type="button" className="v3-botao" onClick={() => abrirCadastro({ board: 'demandas', client: l.nome })}>Nova demanda</button>}</div> : (
         <div className="v3-cl-oplista" role="table" aria-label={qual === 'conteudo' ? 'Conteúdos' : 'Pedidos'}>
-          <div className="v3-cl-oplin v3-cl-opcab" aria-hidden="true"><span /><span>Tipo</span><span>{qual === 'conteudo' ? 'Conteúdo' : 'Pedido'}</span><span>Arquivo</span><span>Status</span><span>Prazo</span><span>{qual === 'conteudo' ? 'Veiculação' : 'Conclusão'}</span><span>Quem</span></div>
+          <div className="v3-cl-oplin v3-cl-opcab" aria-hidden="true"><span /><span>Tipo</span><span>{qual === 'conteudo' ? 'Conteúdo' : 'Pedido'}</span><span>Bruto</span><span>Arquivo</span><span>Status</span><span>Prazo</span><span>{qual === 'conteudo' ? 'Veiculação' : 'Conclusão'}</span><span>Quem</span></div>
           {lista.map((p) => { const [tipo, titulo] = F.partir(p), marcada = marcadas.includes(p.id); return (
             <div key={p.id} className="v3-cl-oplin" role="row" data-marcada={marcada || undefined}>
               <input type="checkbox" checked={marcada} aria-label={`Selecionar ${p.nome}`} onChange={() => undefined} onClick={(e) => marcar(p.id, !marcada, e.shiftKey)} />
               <small>{tipo}</small><button type="button" className="v3-cl-optitulo" title={`Abrir ${p.nome}`} onClick={() => abrirPeca(p.id)}>{titulo}</button>
+              <BrutoDaLinha d={p} />
               {arquivo.celula(p)}
               <StatusDaLinha d={p} catalogo={statusDe[origem]} fluxo={fluxo!} />
               <span title="Prazo de produção"><DataDaLinha d={p} campo="prazo" hoje={hoje} semRotulo /></span><span title={qual === 'conteudo' ? 'Data de veiculação' : 'Data de conclusão'}><DataDaLinha d={p} campo="veiculacao" hoje={hoje} semRotulo /></span>

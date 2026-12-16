@@ -61,6 +61,31 @@ function FluxoDoStatus({ origem, catalogo, fluxo, board, aoFechar }: { origem: P
   );
 }
 
+// A captação da peça, pela linha ou pelo menu do status (escolherValor, vybe-agenda.js:2097); a automação avisa o que rodou.
+async function trocarCaptacao(d: Peca, chave: string) {
+  if (chave === d.captacao_chave) return;
+  try {
+    const r = await gravarNaPeca<{ ok: boolean; automacoes?: { nome: string }[] }>(corpoDaCaptacao(d.id, chave));
+    ajustarPeca(d.id, { captacao_chave: chave }); avisar('✓ Captação atualizada', { ms: 3500 });
+    avisar(r.automacoes?.length ? `Automação: ${r.automacoes.map((a) => a.nome).join(' · ')}` : 'Nenhuma automação se aplicou a essa mudança.', { tipo: 'info', ms: 7000 });
+    void atualizarPecas();
+  } catch (e) { avisar(`Não foi possível salvar: ${mensagemDe(e)}`, { tipo: 'erro' }); }
+}
+
+// CAPTAÇÃO com a mesma cara do status: a bolinha da cor dela, o nome inteiro e o menu (Paulo, 16/12/2026).
+export function CaptacaoDaLinha({ d }: { d: Peca }) {
+  const botao = useRef<HTMLButtonElement>(null), [aberto, setAberto] = useState(false), { captacaoDe } = usePecas();
+  const atual = captacaoDe.find((o) => o.chave === d.captacao_chave);
+  return (<>
+    <button ref={botao} type="button" className="v3-tf-status" aria-haspopup="dialog" aria-expanded={aberto} title="Trocar a captação" onClick={() => setAberto((v) => !v)}><span className="v3-selo" style={cor(atual?.cor)}><i aria-hidden="true" />{d.captacao || '—'}</span><b aria-hidden="true">▾</b></button>
+    <AnimatePresence>{aberto && botao.current && (
+      <Popover ancora={botao.current} aoFechar={() => setAberto(false)} rotulo="Captação" largura={230}>
+        <h3>Captação<small>agora: {d.captacao || '—'}</small></h3>
+        {captacaoDe.filter((o) => o.ativa !== false || o.chave === d.captacao_chave).map((o) => <button key={o.chave} type="button" className="v3-popover-item" aria-current={o.chave === d.captacao_chave} style={cor(o.cor)} onClick={() => { setAberto(false); void trocarCaptacao(d, o.chave); }}><i aria-hidden="true" />{o.rotulo}<em>{o.chave === d.captacao_chave ? '✓' : ''}</em></button>)}
+      </Popover>)}</AnimatePresence>
+  </>);
+}
+
 // STATUS: a pílula abre o menu (openStatusEditor, vybe-status.js:124).
 export function StatusDaLinha({ d, catalogo, fluxo, somente }: { d: Peca; catalogo: Catalogo[]; fluxo: Fluxo; somente?: boolean }) {
   const botao = useRef<HTMLButtonElement>(null);
@@ -70,16 +95,7 @@ export function StatusDaLinha({ d, catalogo, fluxo, somente }: { d: Peca; catalo
   const { captacaoDe, quadroDe } = usePecas();
   const { estado } = useSessao();
   const admin = estado.fase === 'dentro' && Boolean(estado.pessoa.admin);
-  // A captação da peça troca no mesmo menu (escolherValor, vybe-agenda.js:2097); a automação avisa o que rodou.
-  const trocarCaptacao = async (chave: string) => {
-    setAberto(false);
-    try {
-      const r = await gravarNaPeca<{ ok: boolean; automacoes?: { nome: string }[] }>(corpoDaCaptacao(d.id, chave));
-      ajustarPeca(d.id, { captacao_chave: chave }); avisar('✓ Captação atualizada', { ms: 3500 });
-      avisar(r.automacoes?.length ? `Automação: ${r.automacoes.map((a) => a.nome).join(' · ')}` : 'Nenhuma automação se aplicou a essa mudança.', { tipo: 'info', ms: 7000 });
-      void atualizarPecas();
-    } catch (e) { avisar(`Não foi possível salvar: ${mensagemDe(e)}`, { tipo: 'erro' }); }
-  };
+  const aoTrocarCaptacao = (chave: string) => { setAberto(false); void trocarCaptacao(d, chave); };
   const selo = <span className="v3-selo" style={cor(d.status_color)}><i aria-hidden="true" />{d.status || 'Sem status'}</span>;
   if (somente) return selo;
   const curto = menuCurto(d.status, catalogo, fluxo), ativos = catalogo.filter((o) => o.ativa !== false);
@@ -107,7 +123,7 @@ export function StatusDaLinha({ d, catalogo, fluxo, somente }: { d: Peca; catalo
           {admin && <><hr /><button type="button" className="v3-popover-item" onClick={() => { setAberto(false); setVerFluxo(true); }}>Ordem e próximo passo</button></>}
           {d.origem === 'conteudo' && d.captacao_chave && captacaoDe.length > 0 && (<>
             <hr /><h3>Captação<small>agora: {d.captacao || '—'}</small></h3>
-            {captacaoDe.filter((o) => o.ativa !== false || o.chave === d.captacao_chave).map((o) => <button key={o.chave} type="button" className="v3-popover-item" aria-current={o.chave === d.captacao_chave} style={cor(o.cor)} onClick={() => void trocarCaptacao(o.chave)}><i aria-hidden="true" />{o.rotulo}<em>{o.chave === d.captacao_chave ? '✓' : ''}</em></button>)}
+            {captacaoDe.filter((o) => o.ativa !== false || o.chave === d.captacao_chave).map((o) => <button key={o.chave} type="button" className="v3-popover-item" aria-current={o.chave === d.captacao_chave} style={cor(o.cor)} onClick={() => aoTrocarCaptacao(o.chave)}><i aria-hidden="true" />{o.rotulo}<em>{o.chave === d.captacao_chave ? '✓' : ''}</em></button>)}
           </>)}
         </Popover>
       )}

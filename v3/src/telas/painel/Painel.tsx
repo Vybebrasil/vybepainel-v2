@@ -16,6 +16,7 @@ import { useHoje } from '../../dados/relogio';
 import { cascata, chega, mola } from '../../motor/movimento';
 import { Logo } from '../../pecas/Logo';
 import { Popover } from '../../pecas/Popover';
+import { BrutoDaLinha } from '../../pecas/BrutoDaLinha';
 import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import { ROTULO_CARTEIRA, criarCarteira, naCarteira, statusDoFiltro, type Carteira } from '../../regras/demandas.ts';
 import type { Peca } from '../../regras/fila.ts';
@@ -35,7 +36,7 @@ import { comRisco } from '../../regras/risco.ts';
 import { ORDEM_DOS_GRUPOS } from '../../regras/grupos.ts';
 import { marcarIntervalo } from '../../regras/demandas.ts';
 import { Lote } from '../demandas/Lote';
-import { DataDaLinha, DonoDaLinha, StatusDaLinha, useFluxos } from '../hoje/Controles';
+import { CaptacaoDaLinha, DataDaLinha, DonoDaLinha, StatusDaLinha, useFluxos } from '../hoje/Controles';
 import { abrirPeca } from '../peca/aberta';
 import '../telas.css';
 import '../demandas/demandas.css';
@@ -161,6 +162,7 @@ export default function Painel() {
             <b>{R.clienteDoCartao(d)}</b><span>{R.titulo(d)}</span>
           </button>
           <span className="v3-fl-trilha" role="img" aria-label={R.rotuloDaEtapa(d)} title={R.rotuloDaEtapa(d)}>{nomes.map((e, k) => <i key={e} data-ok={k < etapa ? '' : undefined} data-vez={k === etapa ? '' : undefined} />)}</span>
+          {!compacto && <BrutoDaLinha d={d} />}
           {!compacto && arquivo.celula(d)}
           <StatusDaLinha d={d} catalogo={catalogo(d)} fluxo={fluxo(d)} />
           {compacto ? <span className="v3-pn-quando v3-tf-datas" title={q.dica}>{q.texto && <DataDaLinha d={d} campo={q.texto.startsWith('prazo') ? 'prazo' : 'veiculacao'} hoje={hoje} />}</span>
@@ -171,8 +173,8 @@ export default function Painel() {
           {aberto && (
             <motion.div key="mais" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={mola.assentar} style={{ overflow: 'hidden' }}>
               <div className="v3-pn-mais">
-                <ol className="v3-dm-etapas" title="Pelo status da peça">{nomes.map((e, k) => <li key={e} data-feita={k < etapa ? '' : undefined} data-agora={k === etapa ? '' : undefined} aria-current={k === etapa ? 'step' : undefined}>{e}</li>)}</ol>
-                <p>{R.datasDoCartao(d)}{d.captacao ? ` · ${d.captacao}` : ''}</p>
+                <ol className="v3-etapas" title="Pelo status da peça">{nomes.map((e, k) => <li key={e} data-feita={k < etapa ? '' : undefined} data-agora={k === etapa ? '' : undefined} aria-current={k === etapa ? 'step' : undefined}>{e}</li>)}</ol>
+                <p>{R.datasDoCartao(d)}</p>{d.captacao && <span><CaptacaoDaLinha d={d} /></span>}
                 <span className="v3-tf-mais-acoes">
                   {R.aceitaHora(d) && <label className="v3-pn-publica">Publica às<input type="time" step={900} defaultValue={hora || ''} key={hora || ''} aria-label="Hora de publicação (opcional)" onBlur={(e) => void gravarHora(d, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>}
                   <button type="button" className="v3-ficha" onClick={() => arquivo.ver(d.id)}>Ver a arte</button>
@@ -265,7 +267,7 @@ export default function Painel() {
             </>)}
           </Menu>
         </div>
-        {desenho === 'dia' && !porCliente && <div className="v3-pn-cols" aria-hidden="true"><span /><span>Publica</span><span /><span>Cliente e peça</span><span>Briefing até publicar</span><span>Arquivo</span><span>Status</span><span>Prazo · veic.</span><span>Quem</span></div>}
+        {desenho === 'dia' && !porCliente && <div className="v3-pn-cols" aria-hidden="true"><span /><span>Publica</span><span /><span>Cliente e peça</span><span>Briefing até publicar</span><span>Bruto</span><span>Arquivo</span><span>Status</span><span>Prazo · veic.</span><span>Quem</span></div>}
         <div className="v3-pn-corpo" data-desenho={porCliente ? 'cliente' : desenho}>
           {!pronto && !erro ? <div className="v3-vazio"><b>Carregando a semana…</b></div>
             : porCliente ? (!cartoes.length ? <div className="v3-vazio"><b>Nenhum conteúdo nesta semana com esse recorte.</b></div> : cartoes.map((c) => (
@@ -276,7 +278,8 @@ export default function Painel() {
                 <ul>{c.itens.map((d) => { const l = R.linhaDoCliente(d, f.modo, hoje); return (
                   <li key={d.id} className="v3-pc-lin" data-urgente={l.urgente ? '' : undefined}>
                     <span className="v3-pc-quando">{l.quando}{l.atrasado && <em>Atrasado</em>}</span>
-                    <button type="button" className="v3-pn-nome" title={`Abrir ${d.nome}`} onClick={() => abrirPeca(d.id)}><b>{R.titulo(d)}</b>{d.captacao ? <span>{d.captacao}</span> : null}</button>
+                    <button type="button" className="v3-pn-nome" title={`Abrir ${d.nome}`} onClick={() => abrirPeca(d.id)}><b>{R.titulo(d)}</b>{d.captacao ? <span className="v3-selo" style={cor(captacaoDe.find((o) => o.chave === d.captacao_chave)?.cor)}><i aria-hidden="true" />{d.captacao}</span> : null}</button>
+                    <BrutoDaLinha d={d} />
                     {arquivo.celula(d)}
                     <StatusDaLinha d={d} catalogo={catalogo(d)} fluxo={fluxo(d)} />
                     <DonoDaLinha d={d} pessoas={pessoas} />

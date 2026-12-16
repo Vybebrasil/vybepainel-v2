@@ -122,7 +122,7 @@ export type RespostaStatus = { ok: boolean; de?: string; para?: string; automaco
 export const gravarNaPeca = <T = { ok: boolean }>(corpo: Record<string, unknown>) => pedir<T>('/api/conteudo', { method: 'POST', body: JSON.stringify(corpo) });
 
 // Depois de gravar, a base local muda na hora (a leitura incremental confirma em até 15 s).
-export function ajustarPeca(id: string, mudanca: { status?: string; status_chave?: string; grupo?: string; responsavel_ids?: string[]; prazo_iso?: string; veiculacao_iso?: string; conclusao_iso?: string; captacao_chave?: string; grupo_id?: string; formato?: string; prioridade_chave?: string }) {
+export function ajustarPeca(id: string, mudanca: { status?: string; status_chave?: string; grupo?: string; responsavel_ids?: string[]; prazo_iso?: string; veiculacao_iso?: string; conclusao_iso?: string; captacao_chave?: string; grupo_id?: string; formato?: string; prioridade_chave?: string; material_bruto?: string }) {
   for (const q of quadros.values()) {
     const c = q.crus.get(String(id)); if (!c) continue;
     q.crus.set(String(id), { ...c, ...mudanca, status_updated_at: mudanca.status ? new Date().toISOString() : c.status_updated_at });

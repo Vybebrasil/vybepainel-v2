@@ -14,6 +14,7 @@ import { useSessao } from '../../dados/sessao';
 import { useVerComo } from '../../dados/verComo';
 import { chega, mola } from '../../motor/movimento';
 import { Numero } from '../../pecas/Numero';
+import { BrutoDaLinha } from '../../pecas/BrutoDaLinha';
 import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import { ETAPAS, bate, desatualizada, diaMes, etapaDe, grupoDaFolha, grupoDe, montarDia, motivoNoGuia, naOrdemDaFolha, quandoFazer, rankStatus, semFormato, semGrito, voltouComAjuste, type Entrada, type Filtro } from '../../regras/fila.ts';
 import { filaDecidir } from '../../regras/portoes.ts';
@@ -191,6 +192,7 @@ export default function MinhasTarefas({ ladoDoTopo, subDoTopo, desenho = 'hoje' 
               {cliente ? <><b>{cliente}</b> · {x.d.formato ? `${x.d.formato}, ` : ''}{semFormato(x.d)}</> : <b>{x.d.formato ? `${x.d.formato}, ` : ''}{semFormato(x.d)}</b>}{varios && x.quem.length ? <em> · {x.quem.join(', ')}</em> : null}
             </button>
             <span className="v3-fl-trilha" role="img" aria-label={n >= 5 ? 'Publicada' : `Etapa de agora: ${ETAPAS[n]}`} title={`${n >= 5 ? 'Publicada' : `Etapa de agora: ${ETAPAS[n]}`} (pelo status da peça)`}>{ETAPAS.map((e, k) => <i key={e} data-ok={k < n ? '' : undefined} data-vez={k === n ? '' : undefined} />)}</span>
+            <BrutoDaLinha d={x.d} />
             {arquivo.celula(x.d)}
             <StatusDaLinha d={x.d} catalogo={statusDe[x.d.origem]} fluxo={fluxos.dados?.fluxo?.boards?.[quadroDe[x.d.origem]]} somente={feita} />
             <span className="v3-tf-datas"><DataDaLinha d={x.d} campo="prazo" hoje={hoje} somente={feita} /><DataDaLinha d={x.d} campo="veiculacao" hoje={hoje} somente={feita} /></span>
@@ -233,7 +235,7 @@ export default function MinhasTarefas({ ladoDoTopo, subDoTopo, desenho = 'hoje' 
             </div>
             <button type="button" className="v3-ficha" role="switch" aria-checked={porStatus} aria-pressed={porStatus} title="Agrupar a lista por status" onClick={alternarStatus}>Por status</button>
           </div>
-          <div className="v3-fl-cols" aria-hidden="true"><span /><span /><span>Cliente e peça</span><span>Briefing até publicar</span><span>Arquivo</span><span>Status</span><span>Prazo · veic.</span><span>Quem</span></div>
+          <div className="v3-fl-cols" aria-hidden="true"><span /><span /><span>Cliente e peça</span><span>Briefing até publicar</span><span>Bruto</span><span>Arquivo</span><span>Status</span><span>Prazo · veic.</span><span>Quem</span></div>
           <div className="v3-fl-lista" aria-label="Minha fila">
             {!ordenada.length ? <div className="v3-vazio"><b>{busca ? 'Nada com esse texto neste filtro.' : info.vazio}</b>{!busca && <span>{filtro === 'hoje' && dia.semana.length ? 'O que vem na semana está em Semana.' : 'Quando uma peça entrar na sua fila, ela aparece aqui na ordem do dia.'}</span>}</div>
               : porStatusB ? porStatusB.map(([st, l]) => <section key={st} className="v3-tf-grupo"><h3 style={cor(l[0].d.status_color)}><i aria-hidden="true" />{st}<span className="v3-num">{l.length}</span></h3><ul>{l.map((x) => linhaB(x, null))}</ul></section>)
@@ -340,6 +342,7 @@ export default function MinhasTarefas({ ladoDoTopo, subDoTopo, desenho = 'hoje' 
                                 <button type="button" className="v3-tf-bolinha" disabled={feita} data-ok={feita ? '' : undefined} aria-label={`Concluir: ${x.d.nome}`} title={feita ? 'Concluída' : 'Concluir'} onClick={() => concluir(x.d)} />
                                 <Logo nome={x.d.cliente} />
                                 <button type="button" className="v3-tf-nome" aria-expanded={esta} onClick={() => setAberta(esta ? '' : x.d.id)}><b>{x.d.cliente || 'Sem cliente'}</b> · {semGrito(x.d.nome)}{doDia.length > 1 && x.quem.length ? <em> · {x.quem.join(', ')}</em> : null}</button>
+                                <BrutoDaLinha d={x.d} />
                                 {arquivo.celula(x.d)}
                                 <StatusDaLinha d={x.d} catalogo={statusDe[x.d.origem]} fluxo={fluxos.dados?.fluxo?.boards?.[quadroDe[x.d.origem]]} somente={feita} />
                                 <span className="v3-tf-datas"><DataDaLinha d={x.d} campo="prazo" hoje={hoje} somente={feita} /><DataDaLinha d={x.d} campo="veiculacao" hoje={hoje} somente={feita} /></span>

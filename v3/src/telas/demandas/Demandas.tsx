@@ -105,7 +105,7 @@ export default function Demandas() {
           {aberta && (
             <motion.div key="mais" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={mola.assentar} style={{ overflow: 'hidden' }}>
               <div className="v3-dm-mais">
-                <ol className="v3-dm-etapas" title="Pelo status da solicitação">{R.ETAPAS_DA_DEMANDA.map((e, k) => <li key={e} data-feita={k < etapa ? '' : undefined} data-agora={k === etapa ? '' : undefined} aria-current={k === etapa ? 'step' : undefined}>{e}</li>)}</ol>
+                <ol className="v3-etapas" title="Pelo status da solicitação">{R.ETAPAS_DA_DEMANDA.map((e, k) => <li key={e} data-feita={k < etapa ? '' : undefined} data-agora={k === etapa ? '' : undefined} aria-current={k === etapa ? 'step' : undefined}>{e}</li>)}</ol>
                 <p>{R.fraseDaLinha(d, hoje, prefs.cadastro)}</p>
                 <span className="v3-tf-mais-acoes">
                   {d.prioridade && <span className="v3-ficha" data-tom={R.prioridadeAlta(d.prioridade) ? 'perigo' : undefined}>Prioridade {d.prioridade}</span>}
