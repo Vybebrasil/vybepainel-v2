@@ -163,6 +163,8 @@ export const rotuloDoBriefing = (temBriefing: boolean | null) => (temBriefing ==
 export const rotuloDoBruto = (link: string | null | undefined) => (link == null ? 'Consultar bruto' : link ? 'Bruto' : 'Sem bruto');
 const JA_ENTREGUE = new Set(['para aprovação', 'para aprovacao', 'em aprovação', 'em aprovacao', 'aguardando aprovação', 'aguardando aprovacao', 'ag. aprovação cliente', 'ag. interno', 'aprovado', 'para agendar', 'agendado', 'finalizado', 'feito']);
 export const rotuloDaEntrega = (status: string) => (JA_ENTREGUE.has(String(status || '').trim().toLowerCase()) ? 'Prévia' : 'Entregar');
+// A coluna Bruto das listas: 'falta' só nas peças de vídeo e foto que ainda vão ser produzidas.
+export const situacaoDoBruto = (d: { formato: string; status: string; material_bruto?: string | null }): 'tem' | 'falta' | 'opcional' => (d.material_bruto ? 'tem' : d.material_bruto === '' && precisaDeBruto(d.formato) && rotuloDaEntrega(d.status) === 'Entregar' ? 'falta' : 'opcional');
 
 // O resto do checklist (mexerNaTarefa, vybe-subitens.js:111): status, prazo e responsáveis de cada item.
 export const corpoDoItem = {

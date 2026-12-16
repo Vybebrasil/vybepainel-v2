@@ -8,6 +8,7 @@ import { avisar } from '../../casca/avisos';
 import { mensagemDe } from '../../dados/acoes';
 import { ajustarPeca, atualizarPecas, gravarNaPeca, usePecas } from '../../dados/pecas';
 import { Janela } from '../../pecas/Janela';
+import { BrutoDaLinha } from '../../pecas/BrutoDaLinha';
 import { useColunaDeArquivo } from '../../pecas/useColunaDeArquivo';
 import { marcarIntervalo } from '../../regras/demandas.ts';
 import { semGrito, type Peca } from '../../regras/fila.ts';
@@ -124,7 +125,7 @@ export function MesaPlano({ pessoa, referencia, hoje, aoFechar }: { pessoa: stri
           <div className="v3-mp-lista" role="table" aria-label="Demandas na mesa">
             <div className="v3-mp-lin v3-mp-cab" role="row">
               <span><input type="checkbox" checked={todasMarcadas} aria-label={`Marcar as ${lista.length} visíveis`} title={`${todasMarcadas ? 'Desmarcar' : 'Marcar'} as ${lista.length} visíveis`} onChange={() => setMarcadas(todasMarcadas ? [] : lista.map((d) => d.id))} /></span>
-              <span>#</span><span>Demanda / cliente</span><span>Responsável</span><span>Veiculação</span><span>Prazo</span><span>Formato</span><span>Status</span><span>Prioridade</span><span>Arquivo</span><span />
+              <span>#</span><span>Demanda / cliente</span><span>Responsável</span><span>Veiculação</span><span>Prazo</span><span>Formato</span><span>Status</span><span>Prioridade</span><span>Bruto</span><span>Arquivo</span><span />
             </div>
             {lista.map((d, i) => { const m = M.margem(d, hoje), marcada = marcadas.includes(d.id), esc = R.escalada(d, referencia, hoje), sol = d.origem === 'solicitacao'; return (
               <div key={d.id} className="v3-mp-lin" role="row" data-marcada={marcada ? '' : undefined}>
@@ -137,6 +138,7 @@ export function MesaPlano({ pessoa, referencia, hoje, aoFechar }: { pessoa: stri
                 <span data-rotulo="Formato">{R.formatoDe(d)}</span>
                 <span data-rotulo="Status"><StatusDaLinha d={d} catalogo={statusDe[d.origem]} fluxo={fluxos.dados?.fluxo?.boards?.[quadroDe[d.origem]]} />{esc.rotulo && <em data-tom="perigo">{esc.rotulo.toLowerCase()}</em>}</span>
                 <span data-rotulo="Prioridade">{d.prioridade || '—'}</span>
+                <span data-rotulo="Bruto"><BrutoDaLinha d={d} /></span>
                 <span data-rotulo="Arquivo">{arquivo.celula(d, true)}</span>
                 <button type="button" className="v3-dm-link" onClick={() => abrirPeca(d.id)}>Contexto</button>
               </div>); })}

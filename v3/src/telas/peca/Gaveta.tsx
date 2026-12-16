@@ -291,6 +291,10 @@ function Conteudo({ id, fechar }: { id: string; fechar: () => void }) {
             </>) : <p className="v3-gv-vazio">Sem briefing.</p>}
           </Bloco>
           {contexto && <Bloco titulo="Contexto da etapa atual" lado={<small>{contexto.quem} · {quando(contexto.quando)}</small>}><p className="v3-gv-texto"><b>{contexto.destino}</b> · {contexto.motivo}</p>{contexto.quemFaz && <p className="v3-gv-nota">Próximo: {contexto.quemFaz}</p>}</Bloco>}
+          {(precisaDeBruto(d.formato) || det.material_bruto) && <Bloco titulo="Material bruto" lado={editando !== 'bruto' && <button type="button" className="v3-ficha" onClick={() => { setRascunho(det.material_bruto || ''); setEditando('bruto'); }}>{det.material_bruto ? 'Trocar' : 'Registrar link'}</button>}>
+            {editando === 'bruto' ? <span className="v3-gv-novo"><input autoFocus type="url" value={rascunho} onChange={(e) => setRascunho(e.target.value)} placeholder="Link do material bruto" aria-label="Link do material bruto" /><button type="button" className="v3-ficha" onClick={() => setEditando('')}>Cancelar</button><button type="button" className="v3-ficha" aria-pressed="true" disabled={ocupado} onClick={() => void salvarBruto()}>Salvar</button></span>
+              : det.material_bruto ? <a className="v3-botao" style={{ justifySelf: 'start' }} href={det.material_bruto} target="_blank" rel="noopener noreferrer">Abrir material bruto ↗</a> : <p className="v3-gv-vazio">Sem pasta.</p>}
+          </Bloco>}
           <Bloco titulo="Checklist" lado={subitens.length > 0 && <small className="v3-num">{subitens.filter(subitemFeito).length} de {subitens.length}</small>}>
             <ul className="v3-gv-check">
               {subitens.map((s) => (
@@ -345,10 +349,6 @@ function Conteudo({ id, fechar }: { id: string; fechar: () => void }) {
               {[...(d.origem === 'conteudo' ? [] : [['Grupo', det.ficha?.grupo], ['Formato', det.ficha?.formato], ['Prioridade', det.ficha?.prioridade]]), ['Editor / Designer', det.ficha?.editores], ['Cadastrado por', det.ficha?.cadastrado_por], ['Criado em', quando(det.ficha?.criado_em)]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
             </dl>
           </Bloco>
-          {(precisaDeBruto(d.formato) || det.material_bruto) && <Bloco titulo="Material bruto" lado={editando !== 'bruto' && <button type="button" className="v3-ficha" onClick={() => { setRascunho(det.material_bruto || ''); setEditando('bruto'); }}>{det.material_bruto ? 'Trocar' : 'Registrar link'}</button>}>
-            {editando === 'bruto' ? <span className="v3-gv-novo"><input autoFocus type="url" value={rascunho} onChange={(e) => setRascunho(e.target.value)} placeholder="Link do material bruto" aria-label="Link do material bruto" /><button type="button" className="v3-ficha" onClick={() => setEditando('')}>Cancelar</button><button type="button" className="v3-ficha" aria-pressed="true" disabled={ocupado} onClick={() => void salvarBruto()}>Salvar</button></span>
-              : det.material_bruto ? <p className="v3-gv-texto"><a href={det.material_bruto} target="_blank" rel="noopener">Abrir pasta ↗</a></p> : <p className="v3-gv-vazio">Sem pasta.</p>}
-          </Bloco>}
           <Bloco titulo="Arquivos" lado={anexos.length > 0 && <button type="button" className="v3-ficha" onClick={() => setAba('Arquivos')}>ver {anexos.length}</button>}>
             {anexos.length ? <div className="v3-gv-minis">{anexos.slice(0, 2).map((a, i) => <button key={a.id} type="button" title="Ver grande" onClick={() => setPrevia(i)}>{a.url_thumbnail ? <img src={a.url_thumbnail} alt={a.name || 'arquivo'} /> : <span />}<small>v{i + 1} · {a.file_extension || 'arquivo'}</small></button>)}</div> : <p className="v3-gv-vazio">Nenhum arquivo anexado ainda.</p>}
           </Bloco>

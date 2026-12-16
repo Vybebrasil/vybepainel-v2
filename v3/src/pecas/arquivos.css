@@ -14,7 +14,13 @@
   .v3-arq-enviar { height: 26px; padding: 0 9px; border-radius: 6px; background: var(--d3-veu); color: var(--d3-texto2); font-size: var(--d3-fs-mini); font-weight: 600; white-space: nowrap; }
   .v3-arq-enviar[data-so-mais] { width: 22px; height: 22px; padding: 0; opacity: .6; }
   .v3-arq-enviar:hover, .v3-arq-enviar:focus-visible { background: var(--d3-veu-forte); color: var(--d3-tinta); opacity: 1; }
+  .v3-arq-enviar[data-falta] { background: var(--d3-ambar-veu, var(--d3-veu)); color: var(--d3-ambar); padding: 0 8px; }
+  .v3-bru { display: flex; align-items: center; gap: 3px; min-width: 0; min-height: 26px; }
+  .v3-bru-abrir { height: 26px; padding: 0 8px; border-radius: 6px; display: inline-flex; align-items: center; background: var(--d3-veu-forte); color: var(--d3-tinta); font-size: var(--d3-fs-mini); font-weight: 600; white-space: nowrap; text-decoration: none; }
+  .v3-bru-abrir:hover, .v3-bru-abrir:focus-visible { box-shadow: 0 0 0 1.5px var(--d3-tinta); }
   .v3-arq-form { display: grid; gap: 6px; padding: 4px 8px 6px; }
+  .v3-arq-form input { height: 32px; min-width: 0; width: 100%; padding: 0 10px; border-radius: 6px; border: 1px solid var(--d3-divisa); background: var(--d3-veu); color: var(--d3-tinta); font: 500 var(--d3-fs-apoio) var(--v3-fonte); outline: none; }
+  .v3-arq-form input:focus { border-color: var(--d3-tinta); } .v3-arq-form input::placeholder { color: var(--d3-rotulo); }
 
   .v3-ver { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; outline: none; }
   .v3-ver-pecas { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }

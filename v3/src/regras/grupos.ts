@@ -158,10 +158,10 @@ export function ordenar(itens: Peca[], ordem: Ordem, c: Catalogos = {}): Peca[] 
 export const tocarNaOrdem = (o: Ordem, campo: string): Ordem => (o.campo === campo ? { campo, desc: !o.desc } : { campo, desc: false });
 
 // As colunas. Fixas: marcar, conteúdo, cliente, status, prazo, veiculação, quem. As outras ligam e desligam.
-export type Colunas = { captacao: boolean; arquivo: boolean; formato: boolean; id: boolean; extras: boolean };
-export const COLUNAS_PADRAO: Colunas = { captacao: true, arquivo: true, formato: false, id: false, extras: false };
-export const MENU_DE_COLUNAS: [keyof Colunas, string][] = [['captacao', 'Captação'], ['arquivo', 'Arquivo'], ['formato', 'Formato'], ['id', 'ID'], ['extras', 'Prioridade, quem cadastrou e quando']];
-export const colunasEscondidas = (c: Colunas, quadro: Quadro = 'conteudo') => { const l = MENU_DE_COLUNAS.filter(([k]) => !c[k] && (quadro === 'conteudo' || k !== 'captacao')).map(([, n]) => (n.startsWith('Prioridade') ? 'prioridade e cadastro' : n === 'ID' ? 'ID' : n.toLowerCase())); return l.length ? `${l.length} ${pl(l.length, 'coluna escondida', 'colunas escondidas')}: ${l.join(', ')}` : 'todas as colunas à mostra'; };
+export type Colunas = { captacao: boolean; bruto: boolean; arquivo: boolean; formato: boolean; id: boolean; extras: boolean };
+export const COLUNAS_PADRAO: Colunas = { captacao: true, bruto: true, arquivo: true, formato: false, id: false, extras: false };
+export const MENU_DE_COLUNAS: [keyof Colunas, string][] = [['captacao', 'Captação'], ['bruto', 'Material bruto'], ['arquivo', 'Arquivo'], ['formato', 'Formato'], ['id', 'ID'], ['extras', 'Prioridade, quem cadastrou e quando']];
+export const colunasEscondidas = (c: Colunas, quadro: Quadro = 'conteudo') => { const l = MENU_DE_COLUNAS.filter(([k]) => !c[k] && (quadro === 'conteudo' || (k !== 'captacao' && k !== 'bruto'))).map(([, n]) => (n.startsWith('Prioridade') ? 'prioridade e cadastro' : n === 'ID' ? 'ID' : n.toLowerCase())); return l.length ? `${l.length} ${pl(l.length, 'coluna escondida', 'colunas escondidas')}: ${l.join(', ')}` : 'todas as colunas à mostra'; };
 export const CABECALHOS: Record<string, string> = { id: 'ID', nome: 'Conteúdo', cliente: 'Cliente', formato: 'Formato', status: 'Status', captacao: 'Captação', arquivo: 'Arquivo', prazo_iso: 'Prazo', veiculacao_iso: 'Veiculação', responsavel: 'Quem', prioridade: 'Prioridade', cadastrado_por: 'Cadastrou', criado_em: 'Quando' };
 export const cabecalhoDe = (campo: string, quadro: Quadro = 'conteudo') => (campo === 'veiculacao_iso' ? nomeDaData(campo, quadro) : campo === 'nome' && quadro === 'solicitacao' ? 'Demanda' : CABECALHOS[campo]);
 export const dicaDaOrdem = (campo: string, o: Ordem, quadro: Quadro = 'conteudo') => `Ordenar por ${cabecalhoDe(campo, quadro)} (${o.campo === campo && !o.desc ? 'maior para menor' : 'menor para maior'})`;
@@ -220,13 +220,13 @@ export function lerPreferencias(cru: string | null): Preferencias {
       filtros: { ...FILTROS_PADRAO, clientes: lista(p.clientes), formatos: lista(p.formatos), captacoes: lista(p.captacoes), pessoas: lista(p.pessoas), carteira: p.carteira === 'vinicius' || p.carteira === 'ewerton' ? p.carteira : 'all',
         data: { campo: d.campo === 'prazo_iso' ? 'prazo_iso' : 'veiculacao_iso', recorte: RECORTES_DE_DATA.some(([k]) => k === d.recorte) ? d.recorte : '', de: isoOk(d.de), ate: isoOk(d.ate) } },
       ordem: p.ordem && Object.hasOwn(CABECALHOS, p.ordem.campo) ? { campo: String(p.ordem.campo), desc: Boolean(p.ordem.desc) } : ORDEM_PADRAO,
-      colunas: { captacao: !p.semCaptacao, arquivo: !p.semArquivo, formato: Boolean(p.comFormato), id: Boolean(p.comId), extras: false },
+      colunas: { captacao: !p.semCaptacao, bruto: !p.semBruto, arquivo: !p.semArquivo, formato: Boolean(p.comFormato), id: Boolean(p.comId), extras: false },
     };
   } catch { return PREFERENCIAS_PADRAO; }
 }
 export function guardarPreferencias(p: Preferencias): string {
   const f = p.filtros, o: Record<string, unknown> = { clientes: f.clientes, ordem: p.ordem };
-  if (!p.colunas.captacao) o.semCaptacao = true; if (p.colunas.id) o.comId = true; if (p.colunas.formato) o.comFormato = true; if (!p.colunas.arquivo) o.semArquivo = true;
+  if (!p.colunas.captacao) o.semCaptacao = true; if (!p.colunas.bruto) o.semBruto = true; if (p.colunas.id) o.comId = true; if (p.colunas.formato) o.comFormato = true; if (!p.colunas.arquivo) o.semArquivo = true;
   if (f.formatos.length) o.formatos = f.formatos; if (f.captacoes.length) o.captacoes = f.captacoes;
   if (f.data.recorte || f.data.campo !== 'veiculacao_iso') o.data = f.data;
   if (f.pessoas.length) o.pessoas = f.pessoas; if (f.carteira !== 'all') o.carteira = f.carteira;
