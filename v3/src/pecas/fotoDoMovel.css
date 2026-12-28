@@ -1,0 +1,4 @@
+/* A foto do móvel (pixel art): inteira dentro do quadrinho. */
+@layer telas {
+  .v3-hb-foto { display: grid; grid-template: 100% / 100%; place-items: center; overflow: hidden; } .v3-hb-foto img { max-width: 100%; max-height: 100%; object-fit: scale-down; image-rendering: pixelated; }
+}

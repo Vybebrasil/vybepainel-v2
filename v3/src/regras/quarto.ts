@@ -52,16 +52,17 @@ export function caminho(de: Ponto, para: Ponto, c: Chao): { passos: Ponto[]; avi
 // W A S D e as setas: um ladrilho por toque. Na vista em diagonal, W sobe (para o fundo), S desce, A vai à esquerda e D à direita.
 const TECLAS: Record<string, [number, number]> = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
 export const passoDaTecla = (tecla: string, de: Ponto, c: Chao): Ponto | null => { const t = TECLAS[tecla.toLowerCase()]; if (!t) return null; const n = { x: Math.round(de.x) + t[0], y: Math.round(de.y) + t[1] }; return livre(n, c) ? n : null; };
+export const direcaoDaTecla = (tecla: string): [number, number] | null => TECLAS[tecla.toLowerCase()] || null;
 export const ehTeclaDeAndar = (tecla: string) => tecla.toLowerCase() in TECLAS;
 // Ladrilhos por segundo: andando e correndo (Shift).
 export const PASSO_MS = 385, PASSO_CORRENDO_MS = 190;
 
 // ---------- quem está na sala ----------
-export type NaSala = { id: string; nome: string; zona?: string; x?: number; y?: number; perfil?: unknown };
+export type NaSala = { id: string; nome: string; zona?: string; x?: number; y?: number; status?: string; perfil?: unknown };
 // O que o motor recebe: cada pessoa desta sala no ladrilho dela. A minha posição é a local (a que eu ando); a dos
 // outros vem da presença. Quem está fora da chamada chega com a posição padrão e o motor acomoda no ladrilho livre mais perto.
 export function gente(online: NaSala[], zona: string, eu: string, meu: Ponto | null, w = LADO, h = LADO) { const lim = (v: number, max: number) => Math.max(0, Math.min(max - 1, Math.round(v)));
   return online.filter((p) => p.zona === zona).map((p) => { const souEu = String(p.id) === eu, f = (p.perfil || {}) as { roupa?: string; pele?: string; cabelo?: string; figura?: string };
-    return { id: String(p.id), nome: souEu ? 'Você' : p.nome, zona, eu: souEu, x: souEu && meu ? meu.x : lim(paraLadrilho(p.x ?? 50), w), y: souEu && meu ? meu.y : lim(paraLadrilho(p.y ?? 50), h), roupa: f.roupa, pele: f.pele, cabelo: f.cabelo, figura: f.figura || '' }; }); }
+    return { id: String(p.id), nome: souEu ? 'Você' : p.nome, zona, eu: souEu, x: souEu && meu ? meu.x : lim(paraLadrilho(p.x ?? 50), w), y: souEu && meu ? meu.y : lim(paraLadrilho(p.y ?? 50), h), roupa: f.roupa, pele: f.pele, cabelo: f.cabelo, figura: f.figura || '', status: p.status || '' }; }); }
 export const ocupados = (g: { x: number; y: number; eu: boolean }[]) => new Set(g.filter((p) => !p.eu).map((p) => `${Math.round(p.x)},${Math.round(p.y)}`));
-export const AJUDA = 'Clique no piso para andar até lá, ou use W A S D e as setas (Shift corre). Arraste para mover a vista; a roda aproxima.';
+export const AJUDA = 'Clique no piso para andar e numa cadeira para sentar, ou use W A S D e as setas (Shift corre). Arraste para mover a vista; a roda aproxima.';
