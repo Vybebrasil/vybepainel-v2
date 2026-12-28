@@ -219,8 +219,7 @@ if (quer('financas')) await bloco('Finanças', async () => {
   await passo('juntar pessoas', A, PE.corpoDeJuntar(idDe.Jota, idDe.Rui)); await passo('separar pessoas', A, PE.corpoDeSeparar(idDe.Jota)); await passo('combinado: tirar', A, PE.corpoDeTirarCombinado(idDe.Rui));
   const antes = `${mes.slice(0, 4)}-${mes.slice(5) === '01' ? '01' : String(+mes.slice(5) - 1).padStart(2, '0')}`; await passo('fechar mês aberto é recusado', A, FE.corpoDeFechar(mes, ''), null, { recusa: 400 });
   await passo('fechar o mês passado', A, FE.corpoDeFechar(antes, '')); 
-  // DEFEITO CONHECIDO DO SERVIDOR (15/12/2026, também na versão atual): lancar_mao e proposta_lancar/juntar não passam por travadoNoMes.
-  { const r = await http1('POST', rota(A), F.corpoDaMao(d, { ...F.maoInicial(`${antes}-10`), valor: '10', texto: 'x' })); if (r.status !== 409) log('  aviso: o servidor ainda aceita lançamento à mão em mês fechado'); } await passo('reabrir', A, FE.corpoDeReabrir(antes, 'prova da reabertura'));
+  await passo('lançar à mão em mês fechado é recusado', A, F.corpoDaMao(d, { ...F.maoInicial(`${antes}-10`), valor: '10', texto: 'x' }), null, { recusa: 409 }); await passo('reabrir', A, FE.corpoDeReabrir(antes, 'prova da reabertura'));
 });
 
 if (quer('pessoas')) await bloco('Pessoas', async () => {
@@ -276,7 +275,11 @@ if (quer('travas')) await bloco('Travas de quem não é dono', async () => {
   await passo('contrato', 'carteira', { acao: 'contrato_salvar', cliente_id: cli.id }, null, nao); await passo('nota do mês', 'carteira', { acao: 'saude_registrar' }, null, nao);
   await passo('cliente: apagar', 'clientes', { acao: 'apagar', id: cli.id, confirmacao: cli.nome }, null, nao); await passo('equipe: subsolo', 'pessoas', { acao: 'desativar', id: idDe.Bia, motivo: 'x' }, null, nao);
   await passo('automação', 'automacoes', { nome: 'x', ativa: true, ordem: 1, gatilho: { tipo: 'status', para: 'ajustes' }, acoes: [] }, null, nao); await passo('senha de outro', 'pessoas', { acao: 'senha', email: 'operador@example.test', senha: randomUUID() }, null, nao);
-  await passo('comentar a peça pode', CONT, { acao: 'comentario', item: 'vybe:1', texto: 'da equipe' }); await passo('mudar o status pode', CONT, { acao: 'status', item: 'vybe:1', para: 'em_andamento' });
+  await passo('comentar a peça pode', CONT, { acao: 'comentario', item: 'vybe:1', texto: 'da equipe' });
+  { const [u] = await sql(`select max(id) as id from vybe_conteudo_updates where conteudo_id=1`), c = (update) => ({ acao: 'comentario_editar', item: 'vybe:1', update, texto: 'corrigido' });
+    await passo('corrigir o próprio comentário pode', CONT, c(String(u.id))); for (const x of [undefined, 'undefined', 'NaN']) await passo(`corrigir comentário sem número (${x}) é recusado`, CONT, c(x), null, { recusa: 400 });
+    await passo('apagar comentário sem número é recusado', CONT, { acao: 'comentario_apagar', item: 'vybe:1' }, null, { recusa: 400 }); }
+  await passo('mudar o status pode', CONT, { acao: 'status', item: 'vybe:1', para: 'em_andamento' });
 });
 
 log(`\n${bons} certas, ${ruins.length} com problema`);

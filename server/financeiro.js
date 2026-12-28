@@ -463,7 +463,7 @@ export async function escreverFinanceiro(sql, quem, b = {}) {
   const pessoa = pegarDono(quem);
   const pid = Number(pessoa.id) || null;
   const acao = String(b.acao || '');
-  const TRAVAM = ['editar', 'apagar', 'conferir_varios', 'conferir_lote', 'fixo_de_lancamento'];
+  const TRAVAM = ['editar', 'apagar', 'conferir_varios', 'conferir_lote', 'fixo_de_lancamento', 'lancar_mao', 'proposta_lancar', 'proposta_juntar'];
   const fechados = TRAVAM.includes(acao) ? await fechamentosAtuais(sql) : {};
   switch (acao) {
     case 'previa': {
@@ -832,6 +832,7 @@ export async function escreverFinanceiro(sql, quem, b = {}) {
       return mudarVarias(sql, fixo ? ['vorcaro', 'extrato', 'fixos'] : ['vorcaro', 'extrato'], pid, (a) => {
         const p = { ...r.proposta, estado: 'lancada', decidido_por: nomeDe(pessoa) };
         const tr = X.transacaoDaProposta(p, nomeDe(pessoa)); p.transacao_id = tr.id;
+        travadoNoMes(fechados, tr);
         if (fixo) tr.real.fixo_id = fixo.id;
         const m = X.mesclar(a.extrato.transacoes || [], [tr]);
         const valores = { vorcaro: { propostas: [...(a.vorcaro.propostas || []), p].slice(-1000) }, extrato: { ...a.extrato, transacoes: m.lista } };
@@ -854,9 +855,11 @@ export async function escreverFinanceiro(sql, quem, b = {}) {
         if (b.acao === 'proposta_descartar') q.estado = 'descartada';
         else if (b.acao === 'proposta_lancar') {
           const tr = X.transacaoDaProposta(q, nomeDe(pessoa)); q.estado = 'lancada'; q.transacao_id = tr.id;
+          travadoNoMes(fechados, tr);
           transacoes = X.mesclar(transacoes, [tr]).lista;
         } else {
           const j = porId(transacoes, b.transacao_id);
+          travadoNoMes(fechados, transacoes[j]);
           const atual = transacoes[j].real;
           const r = X.aplicarEdicao(transacoes[j], { categoria: q.categoria === 'a_classificar' ? atual.categoria : q.categoria, cliente_id: q.cliente_id || atual.cliente_id,
             cliente_nome: q.cliente_nome || atual.cliente_nome, quem: q.quem || atual.quem, descricao: q.texto.slice(0, 160), status: q.status, conferido: true }, nomeDe(pessoa));
