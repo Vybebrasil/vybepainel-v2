@@ -46,6 +46,8 @@ export function ambienteDaSala(M: Motor, base: BaseDaSala, zona: string, nome: s
 export function itensDaSala(M: Motor, base: BaseDaSala, zona: string, a: Ambiente): Item[] { const c = base?.mapa?.camadas?.[zona];
   if (Array.isArray(c?.itens) && new Date(c!.em || 0) >= new Date(M.ESCRITORIO_PLANTA_DESDE)) return c!.itens!.filter((i) => Array.isArray(i) && typeof i[0] === 'string').map((i) => [...i] as Item);
   return M.escritorioMoveisDaSala(a).map(([k, x, y, ...r]) => [k, x - a.x0, y - a.y0, ...r] as Item); }
+// Onde o balão do dia pousa: o primeiro computador da sala; sem ele, a primeira mesa de trabalho.
+export const ondeFicaOBalao = (itens: Item[]) => { const achar = (r: RegExp) => itens.findIndex((i) => r.test(String(i[0]))), pc = achar(/computer|laptop|deskcomp|rigpro/), mesa = pc >= 0 ? pc : achar(/(?<!bar)desk(?!lamp|tidy)/); return mesa >= 0 ? mesa : null; };
 export const comOrigem = (itens: Item[], zona: string) => itens.map((it, i) => { const cfg = it[6]; return [...it.slice(0, 6), { camada: zona, i, ...(cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? { cfg } : {}) }]; });
 export function plantaDaSala(M: Motor, base: BaseDaSala, a: Ambiente, itens: Item[]) { const pq = M.escritorioPlantaDoQuarto(a), pt = a.pintura as { pisos: Map<string, string>; paredes: Map<string, object>; texturas: string[] };
   return { ...pq, folga: [16, -60], moveis: [...comOrigem(itens, a.id), ...pq.fixos], imagens: base?.mapa?.imagens || [], pisoLadrilho: (x: number, y: number) => pt.pisos.get(`${x},${y}`), paredeEm: (x: number, y: number, eixo: string) => pt.paredes.get(`${eixo}:${x},${y}`), texturasParede: pt.texturas }; }

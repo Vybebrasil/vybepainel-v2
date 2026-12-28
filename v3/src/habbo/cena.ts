@@ -11,7 +11,7 @@ export type Gente = { id: string; nome: string; eu: boolean; x: number; y: numbe
 type Perfil = Record<string, unknown> | null | undefined;
 export type Info = { tipo?: string; classe?: string; item?: Item };
 export type Edicao = { itens: Item[]; aoMudar: (itens: Item[], info?: Info) => void; aoSelecionar: (i: number | null) => void; aoSegurar: (c: string | null) => void; aoAviso: (t: string) => void; aoSair: () => void; tipoDeParede: (c: string) => string };
-export type Cena = { W: number; D: number; entrada: Ponto; itensDaSala: () => Item[]; atualizar: (base: H.BaseDaSala, perfil: Perfil) => void; pessoas: (l: Gente[], falando: string[]) => void; aoClicarPiso: (f: (p: Ponto) => void) => void; caminho: (de: Ponto, para: Ponto) => { passos: Ponto[]; aviso: string }; passo: (de: Ponto, dx: number, dy: number) => Ponto | null; verTudo: () => void; destruir: () => void;
+export type Cena = { balao: HTMLElement; W: number; D: number; entrada: Ponto; itensDaSala: () => Item[]; atualizar: (base: H.BaseDaSala, perfil: Perfil) => void; pessoas: (l: Gente[], falando: string[]) => void; aoClicarPiso: (f: (p: Ponto) => void) => void; caminho: (de: Ponto, para: Ponto) => { passos: Ponto[]; aviso: string }; passo: (de: Ponto, dx: number, dy: number) => Ponto | null; verTudo: () => void; destruir: () => void;
   iniciarEdicao: (o: Edicao) => boolean; pararEdicao: () => void; selecionar: (i: number | null) => void; segurar: (classe: string | null) => void; porNoMeio: () => void; girar: () => void; guardar: () => void; definirItens: (itens: Item[]) => void; definirDecoracao: (d: Record<string, unknown>) => void };
 type Ed = Edicao & { sel: number | null; novo: { classe: string; dir: number } | null; arrasto: { i: number; dx: number; dy: number; alvo: { x: number; y: number; dir?: number } | null } | null; grade: boolean; vez: number };
 
@@ -22,6 +22,12 @@ export async function abrirSala(palco: HTMLElement, o: { zona: string; nome: str
   let base = o.base, perfil = o.perfil, itens: Item[] = [], amb: H.Ambiente, planta: H.Planta, mapa: H.Mapa, el: HTMLElement, aoPiso: (p: Ponto) => void = () => undefined, lista: Gente[] = [], falando: string[] = [], ed: Ed | null = null, vivo = true, assinatura = '';
   const sala = () => ({ w: amb.x1 - amb.x0, h: amb.y1 - amb.y0 }), assinar = () => JSON.stringify([base?.mapa?.camadas?.[o.zona]?.itens, perfil]);
 
+  // O balão do dia flutua sobre o computador (sem computador, sobre a mesa; sem os dois, não aparece). O conteúdo é da
+  // tela, que desenha dentro deste elemento; aqui só se cuida do lugar. O que se clica nele não chega ao mapa.
+  const balao = document.createElement('div'); balao.className = 'v3-hb-balao'; balao.hidden = true;
+  function porBalao() { const i = H.ondeFicaOBalao(itens); const no = i == null || ed ? null : pecaNaTela(i); balao.hidden = !no; if (!no) return; const w = no.offsetWidth, x = parseFloat(no.style.left) || 0, y = parseFloat(no.style.top) || 0; balao.style.left = `${x + w / 2}px`; balao.style.top = `${y}px`; const dentroDe = el.querySelector('.mapa-palco'); if (dentroDe && balao.parentElement !== dentroDe) dentroDe.append(balao); }
+  const pecaNaTela = (i: number) => { const m = mapa.moveisEm(Math.floor(Number(itens[i][1])), Math.floor(Number(itens[i][2]))).find((k) => doDono(k) === i) as (H.Movel & { no?: HTMLElement }) | undefined; return m?.no || null; };
+
   function montar(novos?: Item[]) { const a = H.ambienteDaSala(M, base, o.zona, o.nome, perfil); if (!a) throw new Error('Sala sem planta: ' + o.zona);
     const camera = mapa! && mapa.camera(), antes = mapa! && [mapa, el] as const, mesmaMedida = amb! && amb.x1 === a.x1 && amb.y1 === a.y1; amb = a; itens = novos || H.itensDaSala(M, base, o.zona, a); planta = H.plantaDaSala(M, base, a, itens);
     el = document.createElement('div'); el.className = 'ofc-mapa'; palco.append(el);
@@ -29,9 +35,9 @@ export async function abrirSala(palco: HTMLElement, o: { zona: string; nome: str
     if (camera && mesmaMedida) mapa.restaurarCamera(camera); else mapa.enquadrarQuarto();
     desenharGente(); if (ed) { mapa.grade(ed.grade ? planta.ambientes[0] : null); destacar(); }
     // A sala anterior só sai quando a nova está desenhada: trocar o piso não pisca.
-    const pronto = m.prontos.then(() => { antes?.[0].destruir(); antes?.[1].remove(); if (vivo && m === mapa) { desenharGente(); destacar(); } });
+    const pronto = m.prontos.then(() => { antes?.[0].destruir(); antes?.[1].remove(); if (vivo && m === mapa) { desenharGente(); destacar(); porBalao(); } });
     return pronto; }
-  const repor = () => { void mapa.definirMoveis([...H.comOrigem(itens, o.zona), ...planta.fixos]).then(() => { if (!vivo) return; destacar(); desenharGente(); }); };
+  const repor = () => { void mapa.definirMoveis([...H.comOrigem(itens, o.zona), ...planta.fixos]).then(() => { if (!vivo) return; destacar(); desenharGente(); porBalao(); }); };
   const destacar = () => mapa.destacar(ed?.sel != null ? { camada: o.zona, i: ed.sel } : null);
 
   // ---------- as pessoas ----------
@@ -106,11 +112,11 @@ export async function abrirSala(palco: HTMLElement, o: { zona: string; nome: str
     ev.preventDefault(); ev.stopPropagation(); }
 
   assinatura = assinar(); await montar();
-  return { get W() { return sala().w; }, get D() { return sala().h; }, get entrada() { return planta.entrada; }, itensDaSala: () => itens.map((i) => [...i] as Item), pessoas, caminho, passo, aoClicarPiso: (f) => { aoPiso = f; }, verTudo: () => mapa.enquadrarQuarto(),
+  return { balao, get W() { return sala().w; }, get D() { return sala().h; }, get entrada() { return planta.entrada; }, itensDaSala: () => itens.map((i) => [...i] as Item), pessoas, caminho, passo, aoClicarPiso: (f) => { aoPiso = f; }, verTudo: () => mapa.enquadrarQuarto(),
     atualizar(b, p) { base = b; perfil = p; const nova = assinar(); if (ed || nova === assinatura) return; assinatura = nova; void montar(); },
     destruir() { vivo = false; removeEventListener('keydown', tecla, true); for (const w of andando.values()) cancelAnimationFrame(w.quadro); mapa.destruir(); palco.replaceChildren(); },
-    iniciarEdicao(x) { if (!vivo) return false; ed = { ...x, sel: null, novo: null, arrasto: null, grade: true, vez: 0 }; if (JSON.stringify(x.itens) !== JSON.stringify(itens)) { itens = x.itens; repor(); } grade(true); addEventListener('keydown', tecla, true); return true; },
-    pararEdicao() { if (!ed) return; removeEventListener('keydown', tecla, true); ed = null; el.classList.remove('v3-hb-pondo'); void mapa.previa(null); mapa.grade(null); destacar(); },
+    iniciarEdicao(x) { if (!vivo) return false; ed = { ...x, sel: null, novo: null, arrasto: null, grade: true, vez: 0 }; if (JSON.stringify(x.itens) !== JSON.stringify(itens)) { itens = x.itens; repor(); } porBalao(); grade(true); addEventListener('keydown', tecla, true); return true; },
+    pararEdicao() { if (!ed) return; removeEventListener('keydown', tecla, true); ed = null; el.classList.remove('v3-hb-pondo'); void mapa.previa(null); mapa.grade(null); destacar(); porBalao(); },
     selecionar, segurar, porNoMeio, girar: () => void girar(), guardar, definirItens(l) { itens = l; if (ed?.sel != null && !itens[ed.sel]) selecionar(null); repor(); },
     definirDecoracao(d) { const novo = { ...(perfil || {}), ...d }; if (JSON.stringify(novo) === JSON.stringify(perfil)) return; perfil = novo; void montar(itens); } };
 }

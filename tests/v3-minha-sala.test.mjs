@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../v3/src/regras/minhaSala.ts';
 import { montarDia } from '../v3/src/regras/fila.ts';
+import { ondeFicaOBalao } from '../v3/src/regras/salaHabbo.ts';
 
 const HOJE = '2026-12-10', EU = [{ id: '10', nome: 'Bia Souza' }];
 let n = 0;
@@ -37,4 +38,23 @@ test('minha sala: visitar e as próximas datas', () => {
   const V = S.faixa({ sala: 'sala-0', nome: 'Sala do Paulo', online: [{ id: '1', nome: 'Paulo Martins', zona: 'sala-0' }], eu: '10', falando: [], conectado: true, zona: 'cafe', visitando: true }); assert.equal(V.sub, 'visitando · Paulo', 'MS-4'); assert.equal(V.dentro, false);
   const doAno = (ano) => (ano === 2026 ? [{ iso: '2026-12-08', nome: 'Passou', destaque: 2 }, { iso: '2026-12-10', nome: 'Dia de hoje', destaque: 1 }, { iso: '2026-12-25', nome: 'Natal', destaque: 2 }, { iso: '2026-12-20', nome: 'Fraca', destaque: 0 }] : [{ iso: '2027-01-01', nome: 'Ano Novo', destaque: 2 }, { iso: '2027-02-09', nome: 'Carnaval', destaque: 2 }]);
   assert.deepEqual(S.proximasDatas(doAno, '2026-12-10').linhas.map((d) => [d.quando, d.nome]), [['hoje', 'Dia de hoje'], ['25/12', 'Natal'], ['01/01', 'Ano Novo']]); assert.match(S.proximasDatas(() => [], '2026-12-10').vazio, /^Sem datas fortes/);
+});
+
+test('minha sala: só as salas de pessoas abrem na tela; os espaços comuns são só voz', () => {
+  assert.ok(S.ehSalaDePessoa('sala-0')); assert.ok(S.ehSalaDePessoa('sala-12')); for (const z of ['reuniao', 'recepcao', 'foco', 'sala-', '']) assert.equal(S.ehSalaDePessoa(z), false, z);
+});
+
+test('minha sala: o placar, a fila ao lado e o balão do computador', () => {
+  const pecas = [peca({ veiculacao_iso: '2026-12-01' }), peca({ veiculacao_iso: HOJE }), peca({ veiculacao_iso: '2026-12-11' }), peca({ status: 'Finalizado', veiculacao_iso: HOJE })], D = montarDia(pecas, EU, HOJE), dec = [{ a: {}, carregada: true, d: peca({ id: 'arte', nome: 'Arte do Natal' }) }];
+  assert.deepEqual(S.placar(D, 9, HOJE).map((t) => [t.id, t.valor]), [['hoje', '2'], ['amanha', '1'], ['semana', String(D.semana.length)], ['vencidas', '1'], ['feitas', '1'], ['aprovar', '9']]);
+  const F = S.suaFila(D, dec, HOJE); assert.equal(F.length, 4); assert.equal(F[0].tom, 'perigo'); assert.equal(F[0].quando, '01/12'); assert.ok(F.some((x) => x.quando === 'hoje') && F.some((x) => x.quando === 'amanhã')); assert.deepEqual([F[3].id, F[3].quando], ['arte', 'aprovar']);
+  assert.equal(S.suaFila(D, [{ a: {}, carregada: true, d: pecas[1] }], HOJE).length, 3, 'a peça que já está na fila não repete');
+  const B = S.balao(D, '', HOJE, dec); assert.equal(B.texto, '1 de 3'); assert.equal(B.pct, 33); assert.equal(B.alerta, '1'); assert.equal(B.titulo, 'O seu dia'); assert.match(B.sub, /^1 de 3 prontas hoje · 1 atrasada$/); assert.ok(B.linhas.length >= 2);
+  const vazio = montarDia([], EU, HOJE); assert.equal(S.balao(vazio, 'Ana', HOJE).texto, 'dia livre'); assert.equal(S.balao(vazio, 'Ana', HOJE).titulo, 'O dia de Ana'); const A = S.balao(vazio, '', HOJE, dec); assert.equal(A.texto, '1 para aprovar'); assert.equal(A.linhas[0].id, 'arte');
+  const feito = montarDia([pecas[3]], EU, HOJE); assert.equal(S.balao(feito, '', HOJE).completo, true); assert.equal(S.balao(montarDia(Array.from({ length: 12 }, () => peca({ veiculacao_iso: '2026-12-01' })), EU, HOJE), '', HOJE).alerta, '9+');
+  assert.deepEqual(S.timeAgora([{ id: '10', nome: 'Bia' }, { id: '3', nome: 'Rui Lima' }, { id: '2', nome: 'Zeca', zona: 'sala-0' }], '10', () => 'Sala do Paulo').map((p) => [p.nome, p.onde]), [['Zeca', 'Sala do Paulo'], ['Rui Lima', 'fora das salas']]);
+});
+
+test('minha sala: o balão pousa no computador; sem ele, na mesa; sem os dois, em nada', () => {
+  assert.equal(ondeFicaOBalao([['bardesk_polyfon', 1, 1, 0], ['modern_c17_desk', 2, 2, 0], ['computer_flatscreen', 2, 2, 0]]), 2); assert.equal(ondeFicaOBalao([['hygge_c25_desklamp', 1, 1, 0], ['modern_c17_desk', 2, 2, 0]]), 1); assert.equal(ondeFicaOBalao([['hygge_c25_desklamp', 1, 1, 0]]), null); assert.equal(ondeFicaOBalao([]), null);
 });

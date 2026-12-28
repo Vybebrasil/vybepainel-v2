@@ -7,10 +7,12 @@ import { useEffect, useState } from 'react';
 import { PLANTA, SALAS_DO_TIME, ZONAS_DO_PREDIO, nomeDoNivel } from '../../../mundo/planta.mjs';
 import { mola } from '../motor/movimento';
 import { Janela } from '../pecas/Janela';
+import { ehSalaDePessoa } from '../regras/minhaSala.ts';
 import { botaoDaVoz, canalDaZona, cartaoForaDasSalas, estadoDaVozNoPainel, fraseDaFase, textoDaPecaDaVoz } from '../regras/voz.ts';
 import { PainelDeAudio } from './PainelDeAudio';
 import { Palco } from './Palco';
-import { abrirVoz, aceitarConvite, alternarMidia, alternarSurdo, chamarPessoa, entrarNaVoz, irParaSala, liberarMicrofone, liberarSom, recusarConvite, useVoz } from '../voz/motor';
+import { useEntrarNaSala, verSala } from './salaAberta';
+import { abrirVoz, aceitarConvite, alternarMidia, alternarSurdo, chamarPessoa, entrarNaVoz, liberarMicrofone, liberarSom, recusarConvite, useVoz } from '../voz/motor';
 
 const Icone = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
 const IC = {
@@ -43,6 +45,7 @@ export function BarraDaSala() {
   const naZona = v.zona ? v.online.filter((p) => p.zona === v.zona) : [];
   const nomeDe = (id: string) => (id === v.eu ? 'Você' : primeiro(v.online.find((p) => p.id === id)?.nome || v.chamada.outros.find((o) => o.pessoa === id)?.nome || ''));
   const texto = textoDaPecaDaVoz({ nomeDaSala: v.zona ? nomeDaZona(v.zona) : '', fase: f.fase, naZona: naZona.length, naTela: md.transmitindo.map(nomeDe).filter(Boolean) });
+  const entrar = useEntrarNaSala();
   const item = (o: { chave: string; rotulo: string; icone: string; dica: string; aoClicar?: () => void; desligado?: boolean; tom?: 'ligado' | 'mudo' | 'bloqueado' | 'surdo'; aberto?: boolean; conta?: number }) => (
     <motion.button key={o.chave} type="button" className="v3-bs-item" data-tom={o.tom} data-aberto={o.aberto ? '' : undefined} aria-expanded={o.aberto} title={o.dica} aria-label={o.dica} disabled={o.desligado} whileTap={o.desligado ? undefined : { scale: 0.94 }} transition={mola.toque} onClick={o.aoClicar}>
       <Icone d={o.icone} /><span>{o.rotulo}</span>{o.conta ? <b>{o.conta}</b> : null}
@@ -75,7 +78,7 @@ export function BarraDaSala() {
   const fora = cartaoForaDasSalas(f);
   const sala = (s: (typeof todas)[number]) => { const aqui = s.id === v.zona, trancada = v.trancas.includes(s.id), gente = [...s.gente].sort((a, b) => Number(b.id === v.eu) - Number(a.id === v.eu));
     return (
-      <button key={s.id} type="button" className="v3-bs-sala" data-gente={gente.length ? '' : undefined} aria-current={aqui ? 'true' : undefined} title={aqui ? 'Você está nesta sala' : 'Entrar nesta sala e na conversa dela'} onClick={() => irParaSala(s.id)}>
+      <button key={s.id} type="button" className="v3-bs-sala" data-gente={gente.length ? '' : undefined} aria-current={aqui ? 'true' : undefined} title={aqui ? 'Você está nesta sala' : 'Entrar nesta sala e na conversa dela'} onClick={() => { entrar(s.id); if (ehSalaDePessoa(s.id)) setSalas(false); }}>
         <Icone d={trancada ? IC.cadeado : IC.som} />
         <span><b>{nomeDaZona(s.id)}{trancada && <small> trancada</small>}</b>
           <small>{gente.length ? gente.map((p, i) => <span key={p.id} title={`${p.id === v.eu ? 'Você' : p.nome}${mudoDe(p.id) ? ' (mudo)' : ''}${md.transmitindo.includes(p.id) ? ' (mostrando a tela)' : ''}`}>{i > 0 && ', '}{p.id === v.eu ? 'Você' : primeiro(p.nome)}{aqui && mudoDe(p.id) ? ' · mudo' : ''}{md.transmitindo.includes(p.id) ? ' · tela' : ''}</span>) : s.rotulo}</small></span>
@@ -95,7 +98,7 @@ export function BarraDaSala() {
       {microfone}{ouvir}{camera}{tela}
       {item({ chave: 'audio', rotulo: 'Áudio', icone: IC.ajustes, aberto: audio, dica: 'Ajustes de áudio: microfone, saída, ruído e teste', aoClicar: () => { setAudio((x) => !x); setSalas(false); } })}
       <i className="v3-bs-div" aria-hidden="true" />
-      {item({ chave: 'minha', rotulo: 'Minha sala', icone: IC.casa, desligado: !v.minhaSala || !v.presenca.conectado, tom: v.minhaSala && v.zona === v.minhaSala ? 'ligado' : undefined, dica: !v.minhaSala ? 'Você ainda não tem uma sala no Escritório' : 'Ir para a minha sala (e entrar na voz dela)', aoClicar: () => irParaSala(v.minhaSala) })}
+      {item({ chave: 'minha', rotulo: 'Minha sala', icone: IC.casa, desligado: !v.minhaSala, tom: v.minhaSala && v.zona === v.minhaSala ? 'ligado' : undefined, dica: !v.minhaSala ? 'Você ainda não tem uma sala no Escritório' : 'Abrir a minha sala (e entrar na voz dela)', aoClicar: () => entrar(v.minhaSala) })}
       {item({ chave: 'salas', rotulo: 'Salas', icone: IC.salas, aberto: salas, conta: v.online.length, dica: 'Todas as salas de voz: quem está em cada uma, entrar, ir até alguém ou chamar', aoClicar: () => { setSalas((x) => !x); setAudio(false); } })}
 
       <AnimatePresence>{salas && (
@@ -112,7 +115,7 @@ export function BarraDaSala() {
               {outros.length > 0 && (
                 <details><summary>Chamar alguém <b>{outros.length}</b></summary>
                   {outros.map((p) => <div key={p.id} className="v3-bs-pessoa"><i>{iniciais(p.nome)}</i><span><b>{p.nome}</b><small>{p.zona ? nomeDaZona(p.zona) : 'Na recepção ou fora das salas'}</small></span>
-                    {p.zona && <button type="button" className="v3-ficha" onClick={() => irParaSala(p.zona!)}>Ir até</button>}
+                    {p.zona && <button type="button" className="v3-ficha" onClick={() => { entrar(p.zona!); if (ehSalaDePessoa(p.zona!)) setSalas(false); }}>Ir até</button>}
                     <button type="button" className="v3-ficha" onClick={() => chamarPessoa(p.id, primeiro(p.nome), nomeDaZona(v.zona))}>Chamar</button></div>)}
                 </details>)}
               {v.online.filter((p) => !p.zona).length > 0 && <p className="v3-bs-nota">{v.online.filter((p) => !p.zona).length} na recepção ou fora das salas.</p>}
@@ -126,7 +129,7 @@ export function BarraDaSala() {
 
       <AnimatePresence>{v.convite?.chamado && (
         <Janela key="convite" titulo={`${v.convite.nome} chamou você`} sub="Conversa da equipe" aoFechar={recusarConvite} largura={440}
-          pe={<><button type="button" className="v3-botao" onClick={recusarConvite}>Agora não</button><button type="button" className="v3-botao" data-tipo="acao" data-foco="" onClick={aceitarConvite}>Ir até a conversa</button></>}>
+          pe={<><button type="button" className="v3-botao" onClick={recusarConvite}>Agora não</button><button type="button" className="v3-botao" data-tipo="acao" data-foco="" onClick={() => { const zona = v.convite?.zona; aceitarConvite(); if (zona && ehSalaDePessoa(zona)) verSala(zona === v.minhaSala ? '' : zona); }}>Ir até a conversa</button></>}>
           <p>A conversa é em {nomeDaZona(v.convite.zona)}. Ao chegar, você entra na conversa com o microfone ligado.</p>
         </Janela>)}</AnimatePresence>
     </div>

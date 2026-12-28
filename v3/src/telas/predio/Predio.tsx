@@ -15,7 +15,8 @@ import { useSessao } from '../../dados/sessao';
 import { cascata, chega } from '../../motor/movimento';
 import * as C from '../../regras/centro.ts';
 import * as P from '../../regras/predio.ts';
-import { abrirVoz, irParaSala, useVoz } from '../../voz/motor';
+import { abrirVoz, useVoz } from '../../voz/motor';
+import { useEntrarNaSala } from '../../casca/salaAberta';
 import { abrirAgente } from '../agentes/aberto';
 import '../telas.css';
 import '../demandas/demandas.css';
@@ -35,7 +36,7 @@ const zonas: C.Zonas = { existe: (z) => z in ZONAS_DO_PREDIO, nome: (z) => ZONAS
 const SEM_LOJAS: object[] = [];
 
 export default function Predio() {
-  const hoje = useHoje(), { estado } = useSessao(), eu = estado.fase === 'dentro' ? String(estado.pessoa.id) : '', v = useVoz(), clientes = useClientes() as unknown as C.Cliente[], Pc = usePecas();
+  const hoje = useHoje(), { estado } = useSessao(), eu = estado.fase === 'dentro' ? String(estado.pessoa.id) : '', v = useVoz(), entrarNaSala = useEntrarNaSala(), clientes = useClientes() as unknown as C.Cliente[], Pc = usePecas();
   useEffect(() => { abrirVoz(); }, []);
   const viva = useConsulta<{ lidoEm?: number }>('/api/painel?area=vybes&etapa=agentes', { validade: 15_000 }), central = useMemo(() => P.lerCentral(viva.dados), [viva.dados]), erroDaCentral = viva.erro ? mensagemDe(viva.erro) || 'a central não respondeu' : central.erro;
   const [aberto, setAbertoE] = useState(''), [cheio, setCheio] = useState(false), [dentro, setDentro] = useState(false), setAberto = (id: string) => { setAbertoE(id); setDentro(false); };
@@ -54,7 +55,7 @@ export default function Predio() {
       <span className="v3-seg" role="radiogroup" aria-label="Vista"><button type="button" role="radio" aria-checked={false} aria-selected={false} onClick={() => irPara('centro')}><span>Centro</span></button><button type="button" role="radio" aria-checked aria-selected><span className="v3-seg-marca" /><span>Prédio</span></button></span></div></motion.header>
     <motion.div className="v3-ca-main v3-fn-main v3-an-main" variants={chega}>
       <div className="v3-ge-agencia"><div className="v3-pf-meio">
-        {noAndar ? <Suspense fallback={<p className="v3-cq-estado">Montando o andar…</p>}><Andar andar={noAndar} gente={gente} minhaZona={v.zona} estados={estados} aoSala={(zona, jogo) => { if (jogo) irPara('jogos'); else if (zona !== v.zona && conectado && !v.trancas.includes(zona)) irParaSala(zona); }} aoAgente={verAgente} aoMesaLivre={() => { if (podeAgentes) irPara('agentes'); }} /></Suspense>
+        {noAndar ? <Suspense fallback={<p className="v3-cq-estado">Montando o andar…</p>}><Andar andar={noAndar} gente={gente} minhaZona={v.zona} estados={estados} aoSala={(zona, jogo) => { if (jogo) irPara('jogos'); else if (zona !== v.zona && conectado && !v.trancas.includes(zona)) entrarNaSala(zona); }} aoAgente={verAgente} aoMesaLivre={() => { if (podeAgentes) irPara('agentes'); }} /></Suspense>
         : <Suspense fallback={<p className="v3-cq-estado">Montando o prédio…</p>}><Mapa dica={(a) => P.dicaDoAlvo(a, L, online, central.agentes)} vista="predio" andar={andar ? andar.nivel : null} agentes={central.agentes} central={!erroDaCentral} cores={cores} aoAlvo={aoAlvo} lojas={SEM_LOJAS} assinatura="" presenca={naPraca} alerta={false} foco="" cheio={cheio} aoAbrir={() => undefined} aoMudarCheio={setCheio} /></Suspense>}
         {!andar || !Pn ? <section className="v3-folha v3-cq-bloco v3-ge-bloco" aria-label="Prédio: elevador"><header><h2>Elevador · {L.length} andares</h2><small>toque no andar para abrir</small></header>
             {chip.andar && <p className="v3-cl-apoio">Pede atenção: <button type="button" className="v3-dm-link" onClick={() => setAberto(chip.andar)}>{chip.texto}</button></p>}
@@ -70,12 +71,12 @@ export default function Predio() {
             <h3 className="v3-ag-secao">{Pn.temAgente ? 'Agentes do andar' : 'O andar'}</h3>
             {Pn.setores.map((s) => <div key={s.id} className="v3-pd-setor"><i aria-hidden="true">{s.letras}</i><div><b>{s.titulo}</b>{s.papel && <small>{s.papel}</small>}{s.skills.length > 0 && <small>{s.skills.join(' · ')}</small>}
               <span>{s.estado && <em className="v3-ta-selo">{s.estado.rotulo}</em>}{s.temAgente && podeAgentes && <button type="button" className="v3-botao" onClick={() => verAgente(s.id)}>Ver o agente</button>}{s.modulo ? <button type="button" className="v3-botao" data-tipo="claro" onClick={() => irPara(s.modulo!.rota)}>{s.modulo.rotulo}</button> : <small>{s.semModulo}</small>}</span></div></div>)}
-            {Pn.salas.length > 0 && <><h3 className="v3-ag-secao">Salas da equipe <small>{Pn.notaDasSalas}</small></h3>{Pn.salas.map((x) => <div key={x.zona} className="v3-cq-item"><span><b>{x.nome}</b> · {conectado ? x.quem : 'sem presença agora'}</span>{x.zona === v.zona ? <small>dentro</small> : v.trancas.includes(x.zona) ? <small>trancada</small> : <button type="button" className="v3-dm-link" disabled={!conectado} onClick={() => irParaSala(x.zona)}>Entrar</button>}</div>)}</>}
+            {Pn.salas.length > 0 && <><h3 className="v3-ag-secao">Salas da equipe <small>{Pn.notaDasSalas}</small></h3>{Pn.salas.map((x) => <div key={x.zona} className="v3-cq-item"><span><b>{x.nome}</b> · {conectado ? x.quem : 'sem presença agora'}</span>{x.zona === v.zona ? <small>dentro</small> : v.trancas.includes(x.zona) ? <small>trancada</small> : <button type="button" className="v3-dm-link" disabled={!conectado} onClick={() => entrarNaSala(x.zona)}>Entrar</button>}</div>)}</>}
             <p className="v3-pd-rodape" data-tom={R.tom || undefined} role="status">{R.texto}{R.tentar && <button type="button" className="v3-dm-link" onClick={viva.recarregar}>Tentar de novo</button>}</p></section>}
       </div>
       <aside className="v3-ge-consulta" aria-label="Consulta">
         <section className="v3-folha v3-cq-bloco" aria-label="Online agora"><header><h2>Online agora</h2><small>{Q.lado}</small></header>{Q.vazio ? <p className="v3-cq-estado">{Q.vazio}</p> : Q.linhas.map((p) => <div key={p.id} className="v3-cq-item"><span><b>{p.nome}</b></span><small>{p.onde}</small></div>)}{Q.mais && <button type="button" className="v3-dm-link" onClick={() => irPara('equipe')}>{Q.mais}</button>}</section>
-        <section className="v3-folha v3-cq-bloco" aria-label="Salas"><header><h2>Salas</h2><small>{S.lado}</small></header>{S.vazio ? <p className="v3-cq-estado">{S.vazio}</p> : S.linhas.map((s) => <div key={s.zona} className="v3-cq-item"><span><b>{s.texto}</b> · {s.sub}</span>{s.dentro ? <small>dentro</small> : s.trancada ? <small>trancada</small> : <button type="button" className="v3-dm-link" disabled={!conectado} onClick={() => irParaSala(s.zona)}>Entrar</button>}</div>)}{S.mais && <button type="button" className="v3-dm-link" onClick={() => irPara('equipe')}>{S.mais}</button>}</section>
+        <section className="v3-folha v3-cq-bloco" aria-label="Salas"><header><h2>Salas</h2><small>{S.lado}</small></header>{S.vazio ? <p className="v3-cq-estado">{S.vazio}</p> : S.linhas.map((s) => <div key={s.zona} className="v3-cq-item"><span><b>{s.texto}</b> · {s.sub}</span>{s.dentro ? <small>dentro</small> : s.trancada ? <small>trancada</small> : <button type="button" className="v3-dm-link" disabled={!conectado} onClick={() => entrarNaSala(s.zona)}>Entrar</button>}</div>)}{S.mais && <button type="button" className="v3-dm-link" onClick={() => irPara('equipe')}>{S.mais}</button>}</section>
         <section className="v3-folha v3-cq-bloco" aria-label="Abrir"><header><h2>Abrir</h2></header>{podeAgentes && <button type="button" className="v3-cq-item" onClick={() => irPara('agentes')}><span><b>Agentes</b> · quem é quem</span></button>}<button type="button" className="v3-cq-item" onClick={() => irPara('equipe')}><span><b>Equipe online</b></span></button></section>
       </aside></div>
     </motion.div></motion.section>);
