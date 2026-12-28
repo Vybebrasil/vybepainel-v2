@@ -380,6 +380,8 @@ function podeMexerNoUpdate(linha, quem, pessoaId) {
 }
 
 async function acharUpdate(sql, { item, update }) {
+  // Sem o número da atualização o banco recebia NaN e a pessoa via um erro genérico (24/12/2026).
+  if (!/^[1-9]\d{0,15}$/.test(String(update ?? ''))) throw new Error('Não encontrei esta atualização. Reabra a atividade e tente de novo.');
   const linhas = await sql`SELECT id, board_id, monday_item_id, titulo FROM vybe_conteudos
     WHERE (monday_item_id = ${String(item)} OR id = ${referenciaLocal(item)})`;
   if (!linhas.length) throw new Error(`Conteúdo ${item} não existe no banco.`);
