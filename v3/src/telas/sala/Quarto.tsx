@@ -7,12 +7,14 @@ import type { Cena } from '../../habbo/cena';
 import * as Q from '../../regras/quarto.ts';
 import { andar, chegar, useMeuLugar } from '../../voz/andar';
 import { irParaSala } from '../../voz/motor';
+import type { Balao } from '../../regras/minhaSala.ts';
+import { BalaoDoDia } from './BalaoDoDia';
 
 export type { Cena } from '../../habbo/cena';
-export type Props = { zona: string; nome: string; base: Q.Base; perfil: Record<string, unknown>; online: Q.NaSala[]; eu: string; conectado: boolean; minhaZona: string; trancada: boolean; falando: string[]; decorando?: boolean; aoCena?: (c: Cena | null) => void };
+export type Props = { zona: string; nome: string; base: Q.Base; perfil: Record<string, unknown>; online: Q.NaSala[]; eu: string; conectado: boolean; minhaZona: string; trancada: boolean; falando: string[]; dia?: Balao | null; decorando?: boolean; aoCena?: (c: Cena | null) => void };
 
-export default function Quarto({ zona, nome, base, perfil, online, eu, conectado, minhaZona, trancada, falando, decorando = false, aoCena }: Props) {
-  const palco = useRef<HTMLDivElement>(null), cena = useRef<Cena | null>(null), [fase, setFase] = useState<'montando' | 'pronto' | 'erro'>('montando'), [tentativa, setTentativa] = useState(0), [medida, setMedida] = useState({ w: Q.LADO, h: Q.LADO });
+export default function Quarto({ zona, nome, base, perfil, online, eu, conectado, minhaZona, trancada, falando, dia, decorando = false, aoCena }: Props) {
+  const quadro = useRef<HTMLElement>(null), palco = useRef<HTMLDivElement>(null), cena = useRef<Cena | null>(null), [fase, setFase] = useState<'montando' | 'pronto' | 'erro'>('montando'), [tentativa, setTentativa] = useState(0), [medida, setMedida] = useState({ w: Q.LADO, h: Q.LADO });
   const lugar = useMeuLugar(), naSala = conectado ? minhaZona === zona : true, // sem conexão com o escritório dá para andar na própria sala, só que ninguém vê
      meu = naSala && lugar?.zona === zona ? { x: lugar.x, y: lugar.y } : null, meuPerfil = conectado ? undefined : perfil;
   const gente = useMemo(() => Q.gente(conectado ? online : [{ id: eu, nome: 'Você', zona, perfil: meuPerfil }], zona, eu, meu, medida.w, medida.h), [conectado, online, zona, eu, meu?.x, meu?.y, medida.w, medida.h, meuPerfil]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -37,12 +39,13 @@ export default function Quarto({ zona, nome, base, perfil, online, eu, conectado
       const s = vivo.current; if (!s.meu) return; e.preventDefault(); const n = cena.current?.passo(s.meu, d[0], d[1]); if (n) andar([n], e.shiftKey); };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [naSala, fase, decorando]);
 
-  return (<div className="v3-sl-caixa"><section className="v3-ce-mapa v3-pd-dentro v3-sl-3d" data-fase={fase} aria-label="O quarto">
+  return (<div className="v3-sl-caixa"><section ref={quadro} className="v3-ce-mapa v3-pd-dentro v3-sl-3d" data-fase={fase} aria-label="O quarto">
     <div className="v3-sl-palco" ref={palco} role="group" aria-label={`Minha sala: ${nome || 'Sala'}. Arraste para mover a vista, use a roda para aproximar e ande clicando no piso ou com W A S D.`} />
     {fase === 'montando' && <p className="v3-ce-aviso" role="status">Montando a sua sala…</p>}
     {fase === 'erro' && <p className="v3-ce-aviso" role="alert"><b>Não deu para abrir a sala.</b> O desenho não carregou. Os cartões ao lado continuam valendo. <button type="button" className="v3-dm-link" onClick={() => setTentativa(tentativa + 1)}>Tentar de novo</button></p>}
     {fase === 'pronto' && <div className="v3-ce-controles"><button type="button" className="v3-botao" onClick={() => cena.current?.verTudo()}>Ver a sala toda</button></div>}
+    {fase === 'pronto' && !decorando && dia && cena.current && <BalaoDoDia lugar={cena.current.balao} quadro={quadro} dia={dia} />}
   </section>
-    {fase === 'pronto' && !decorando && <p>{!naSala ? 'Clique no piso para entrar na sala.' : `${Q.AJUDA}${conectado ? '' : ' Sem conexão com o escritório: só você se vê andando.'}`}</p>}
+    {fase === 'pronto' && !decorando && <p title={Q.AJUDA}>{!naSala ? 'Clique no piso para entrar na sala.' : `${Q.AJUDA}${conectado ? '' : ' Sem conexão com o escritório: só você se vê andando.'}`}</p>}
   </div>);
 }

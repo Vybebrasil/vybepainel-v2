@@ -14,7 +14,8 @@ import { cascata, chega } from '../../motor/movimento';
 import { Janela } from '../../pecas/Janela';
 import * as E from '../../regras/equipeOnline.ts';
 import { salaDeConversa } from '../../regras/voz.ts';
-import { abrirVoz, chamarPessoa, irParaSala, useVoz } from '../../voz/motor';
+import { abrirVoz, chamarPessoa, useVoz } from '../../voz/motor';
+import { useEntrarNaSala } from '../../casca/salaAberta';
 import { abrirPeca } from '../peca/aberta';
 import '../telas.css';
 import '../demandas/demandas.css';
@@ -63,7 +64,7 @@ function Conversa({ zona, eu, hoje, aoFechar }: { zona: string; eu: string; hoje
 }
 
 export default function Equipe() {
-  const v = useVoz(), hoje = useHoje(), { estado } = useSessao(), eu = estado.fase === 'dentro' ? String(estado.pessoa.id) : ''; useMinuto();
+  const v = useVoz(), entrarNaSala = useEntrarNaSala(), hoje = useHoje(), { estado } = useSessao(), eu = estado.fase === 'dentro' ? String(estado.pessoa.id) : ''; useMinuto();
   useEffect(() => { abrirVoz(); }, []);
   const ent = useConsulta<Entrada>(`${ROTA}&acao=entrada`, { validade: 300_000 }), mis = useConsulta<E.Missoes>(`${ROTA}&acao=missoes`, { validade: 60_000 }), res = useConsulta<{ resumo?: E.Resumo }>(`${ROTA}&acao=recados-resumo`, { validade: 30_000 });
   const [filtro, setFiltro] = useState('todos'), [busca, setBusca] = useState(''), [abertas, setAbertas] = useState<string[]>([]), [recados, setRecados] = useState<{ com: string } | null>(null), [vistos, setVistos] = useState(lerVistos), [maisMissoes, setMaisMissoes] = useState(false), [conversa, setConversa] = useState(false), [vestindo, setVestindo] = useState(false);
@@ -91,7 +92,7 @@ export default function Equipe() {
         {f.acao === 'voce' ? <small>é você</small> : f.acao === 'chamar' ? <button type="button" className="v3-botao" aria-label={`Chamar ${f.nomeReal.split(' ')[0]} para a minha sala`} onClick={() => chamar(f.id, f.nomeReal)}>Chamar</button> : f.acao === 'recado' ? <button type="button" className="v3-botao" aria-label={`Deixar recado para ${f.nomeReal.split(' ')[0]}`} onClick={() => setRecados({ com: f.id })}>Deixar recado</button> : null}</article>)}</div>}
       {S.length > 0 && <><p className="v3-ia-cab"><b>Salas com gente</b></p><div className="v3-eq-salas">{S.map((g) => { const varias = g.pessoas.length > 1, ab = !varias || abertas.includes(g.zona) || Boolean(busca.trim()); return (<div key={g.zona || 'fora'}>
         <p><em className="v3-ta-selo">{g.nome}</em>{varias ? <button type="button" className="v3-dm-link" aria-expanded={ab} onClick={() => setAbertas(abertas.includes(g.zona) ? abertas.filter((z) => z !== g.zona) : [...abertas, g.zona])}>{g.nomes}</button> : <span><b>{g.pessoas[0].nome}</b></span>}<small>{g.estado}</small>
-          {g.aqui ? <em className="v3-ta-selo" data-tom="pronto">Você está aqui</em> : g.podeIr && <button type="button" className="v3-botao" onClick={() => irParaSala(g.zona)}>{varias ? 'Entrar na sala' : 'Ir até lá'}</button>}{!varias && acaoDaPessoa(g.pessoas[0])}</p>
+          {g.aqui ? <em className="v3-ta-selo" data-tom="pronto">Você está aqui</em> : g.podeIr && <button type="button" className="v3-botao" onClick={() => entrarNaSala(g.zona)}>{varias ? 'Entrar na sala' : 'Ir até lá'}</button>}{!varias && acaoDaPessoa(g.pessoas[0])}</p>
         {varias && ab && g.pessoas.map((p) => <p key={p.id} className="v3-eq-dentro"><span>{p.nome}</span>{acaoDaPessoa(p)}</p>)}</div>); })}</div></>}
     </section>
     <section className="v3-folha v3-cq-bloco v3-ge-bloco" aria-label="Missões do dia"><header><h2>{M.titulo}</h2>{M.vale && <small>{M.vale}</small>}</header>

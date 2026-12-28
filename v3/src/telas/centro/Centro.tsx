@@ -14,7 +14,8 @@ import { useSessao } from '../../dados/sessao';
 import { cascata, chega } from '../../motor/movimento';
 import { Janela } from '../../pecas/Janela';
 import * as C from '../../regras/centro.ts';
-import { abrirVoz, irParaSala, useVoz } from '../../voz/motor';
+import { abrirVoz, useVoz } from '../../voz/motor';
+import { useEntrarNaSala } from '../../casca/salaAberta';
 import { abrirFicha } from '../clientes/fichaAberta';
 import { abrirPeca } from '../peca/aberta';
 import '../telas.css';
@@ -32,7 +33,7 @@ const Mapa = lazy(() => import('./Mapa'));
 const zonas: C.Zonas = { existe: (z) => z in ZONAS_DO_PREDIO, nome: (z) => ZONAS_DO_PREDIO[z]?.nome || z, todas: Object.keys(ZONAS_DO_PREDIO) };
 
 export default function Centro() {
-  const hoje = useHoje(), { estado } = useSessao(), eu = estado.fase === 'dentro' ? String(estado.pessoa.id) : '', v = useVoz(), clientes = useClientes() as unknown as C.Cliente[], P = usePecas();
+  const hoje = useHoje(), { estado } = useSessao(), eu = estado.fase === 'dentro' ? String(estado.pessoa.id) : '', v = useVoz(), entrarNaSala = useEntrarNaSala(), clientes = useClientes() as unknown as C.Cliente[], P = usePecas();
   useEffect(() => { abrirVoz(); }, []);
   const [grupo, setGrupo] = useState<C.Grupo | ''>(''), [busca, setBusca] = useState(''), [ordem, setOrdem] = useState<'nome' | 'atraso'>('atraso'), [aberta, setAberta] = useState(''), [todasAsPecas, setTodasAsPecas] = useState(false), [cheio, setCheio] = useState(false);
   const carregando = !clientes.length || !P.pronto, L = C.lojas(clientes, P.pecas, hoje), Cn = C.contagem(L), conectado = v.presenca.conectado, online = conectado ? v.online : [], time = ((v.presenca.base?.equipe as { id: string | number; nome: string }[] | undefined) || []), fora = time.filter((p) => !online.some((o) => String(o.id) === String(p.id))).map((p) => p.nome);
@@ -61,7 +62,7 @@ export default function Centro() {
       </div>
       <aside className="v3-ge-consulta" aria-label="Consulta">
         <section className="v3-folha v3-cq-bloco" aria-label="Online agora"><header><h2>Online agora</h2><small>{Q.lado}</small></header>{Q.vazio ? <p className="v3-cq-estado">{Q.vazio}</p> : Q.linhas.map((p) => <div key={p.id} className="v3-cq-item"><span><b>{p.nome}</b></span><small>{p.onde}</small></div>)}{Q.mais && <button type="button" className="v3-dm-link" onClick={() => irPara('equipe')}>{Q.mais}</button>}</section>
-        <section className="v3-folha v3-cq-bloco" aria-label="Salas"><header><h2>Salas</h2><small>{S.lado}</small></header>{S.vazio ? <p className="v3-cq-estado">{S.vazio}</p> : S.linhas.map((s) => <div key={s.zona} className="v3-cq-item"><span><b>{s.texto}</b> · {s.sub}</span>{s.dentro ? <small>dentro</small> : s.trancada ? <small>trancada</small> : <button type="button" className="v3-dm-link" disabled={!conectado} onClick={() => irParaSala(s.zona)}>Entrar</button>}</div>)}{S.mais && <button type="button" className="v3-dm-link" onClick={() => irPara('equipe')}>{S.mais}</button>}</section>
+        <section className="v3-folha v3-cq-bloco" aria-label="Salas"><header><h2>Salas</h2><small>{S.lado}</small></header>{S.vazio ? <p className="v3-cq-estado">{S.vazio}</p> : S.linhas.map((s) => <div key={s.zona} className="v3-cq-item"><span><b>{s.texto}</b> · {s.sub}</span>{s.dentro ? <small>dentro</small> : s.trancada ? <small>trancada</small> : <button type="button" className="v3-dm-link" disabled={!conectado} onClick={() => entrarNaSala(s.zona)}>Entrar</button>}</div>)}{S.mais && <button type="button" className="v3-dm-link" onClick={() => irPara('equipe')}>{S.mais}</button>}</section>
       </aside></div>
     </motion.div>
     {loja && Pl && <Janela titulo={loja.nome} sub={Pl.pilulas.join(' · ')} largura={460} aoFechar={() => setAberta('')} pe={<><button type="button" className="v3-botao" onClick={() => { abrirFicha(loja.nome, 'cerebro'); irPara('clientes'); }}>Cérebro</button><button type="button" className="v3-botao" onClick={() => { setAberta(''); abrirCadastro({ client: loja.nome }); }}>Nova demanda</button><button type="button" className="v3-botao" data-tipo="claro" data-foco onClick={() => { abrirFicha(loja.nome); irPara('clientes'); }}>Abrir o cliente</button></>}>
