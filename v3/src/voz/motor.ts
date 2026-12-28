@@ -220,6 +220,8 @@ export function chamarPessoa(id: string, nome: string, nomeDaMinhaSala: string) 
 export function mudarHumor(status: string) { if (!presenca.estado().conectado) { avisar('Entre no escritório para mudar o humor.', { tipo: 'info' }); return; } humor = status; presenca.enviar({ type: 'presence:status', payload: { status } }); publicar(); }
 // Andar dentro da sala: a posição (em porcentagem, como a presença trafega) vai a quem está no escritório. Quem decide o passo é voz/andar.ts.
 export function moverNaSala(x: number, y: number) { if (presenca.estado().conectado && zona) presenca.enviar(msg.mover({ sala: salaDeConversa(zona), zona, x, y })); }
+// O personagem viaja no crachá da presença: depois de salvar, renova a conexão (sem sair da conversa) para todos verem.
+export function atualizarMeuPersonagem() { if (presenca.estado().conectado) presenca.tentarJa(); else if (aberto && !emOutraAba && !presenca.estado().conectando) void presenca.conectar(); }
 export const recusarConvite = () => { convite = null; publicar(); };
 export function aceitarConvite() { const c = convite; if (!c?.zona) return; microfoneQuer = true; guardar('vybe-escritorio-microfone', '1'); irParaSala(c.zona); avisar('Ao chegar na sala, você entra na conversa com o microfone ligado.', { tipo: 'info' }); }
 // OS AJUSTES DE ÁUDIO.

@@ -38,6 +38,7 @@ import '../centro/centro.css';
 import './sala.css';
 
 const Quarto = lazy(() => import('./Quarto'));
+const Personagem = lazy(() => import('../personagem/Personagem'));
 const Decorar = lazy(() => import('./Decorar')), MontarSala = lazy(() => import('./MontarSala'));
 import type { Salva } from './Decorar';
 import type { Modelo, Montada } from './MontarSala';
@@ -59,7 +60,7 @@ function Convidar({ aoFechar }: { aoFechar: () => void }) {
 export default function MinhaSala() {
   const hoje = useHoje(), { estado } = useSessao(), pessoa = estado.fase === 'dentro' ? estado.pessoa : null, eu = pessoa ? String(pessoa.id) : '', v = useVoz(), P = usePecas(), aprov = useAprovacoes();
   useEffect(() => { abrirVoz(); }, []);
-  const lida = useConsulta<S.Sala>(ROTA, { validade: 60_000 }), [local, setLocal] = useState<S.Sala | null>(null), sala = local || lida.dados || null, [gravando, setGravando] = useState(''), [convidar, setConvidar] = useState(false), [cena, setCena] = useState<Cena | null>(null), [decorando, setDecorando] = useState(false), [salva, setSalva] = useState<Salva | null>(null), [visita, setVisita] = useState(''), [montada, setMontada] = useState(false);
+  const lida = useConsulta<S.Sala>(ROTA, { validade: 60_000 }), [local, setLocal] = useState<S.Sala | null>(null), sala = local || lida.dados || null, [gravando, setGravando] = useState(''), [convidar, setConvidar] = useState(false), [vestindo, setVestindo] = useState(false), [cena, setCena] = useState<Cena | null>(null), [decorando, setDecorando] = useState(false), [salva, setSalva] = useState<Salva | null>(null), [visita, setVisita] = useState(''), [montada, setMontada] = useState(false);
   // Na tela estreita a sala e o painel ficam mais abaixo: decorar leva até eles.
   useEffect(() => { if (decorando && innerWidth < 1100) document.querySelector('.v3-sl-mesa')?.scrollIntoView({ block: 'start' }); }, [decorando]);
   useSegundo(Boolean(sala?.foco));
@@ -85,6 +86,7 @@ export default function MinhaSala() {
       {F.rostos.length > 0 && <span className="v3-sl-rostos" aria-hidden="true">{F.rostos.map((r) => <i key={r.id} data-fala={r.fala || undefined} title={r.nome}>{r.letras}</i>)}{F.mais && <i>{F.mais}</i>}</span>}
       {podeDecorar && !decorando && <button type="button" className="v3-botao" disabled={!cena} title={cena ? 'Decorar: mudar móveis de lugar, girar, guardar e pôr do inventário' : 'A sala ainda não abriu'} onClick={() => setDecorando(true)}>Decorar</button>}
       {(outras.length > 0 || visitando) && !decorando && <select className="v3-sl-visitar" aria-label="Visitar a sala de outra pessoa" value={visita} onChange={(e) => { setVisita(e.target.value); setCena(null); }}><option value="">{visitando ? 'Voltar para a minha sala' : 'Visitar uma sala…'}</option>{outras.map((o) => <option key={o.zona} value={o.zona}>{o.nome}</option>)}</select>}
+      {!visitando && !decorando && <button type="button" className="v3-botao" aria-haspopup="dialog" title="Mudar o rosto, o cabelo e a roupa do seu boneco" onClick={() => setVestindo(true)}>Seu personagem</button>}
       {id && !visitando && <button type="button" className="v3-botao" aria-haspopup="dialog" title="Mande um link para alguém de fora entrar na sua sala (vale 12 horas)" onClick={() => setConvidar(true)}>Convidar</button>}
       {id && (F.dentro ? <em className="v3-ta-selo" data-tom="pronto">Você está na sala</em> : <button type="button" className="v3-botao" data-tipo="claro" disabled={!conectado} title={conectado ? 'Entrar na sala: a voz passa a ser a dela' : 'O escritório ainda não conectou'} onClick={() => irParaSala(id)}>Entrar na sala</button>)}</div></motion.header>
     <motion.div className="v3-ca-main v3-fn-main v3-an-main" variants={chega}>
@@ -111,5 +113,6 @@ export default function MinhaSala() {
       </aside></div>
     </motion.div>
     {convidar && <Convidar aoFechar={() => setConvidar(false)} />}
+    {vestindo && <Suspense fallback={null}><Personagem aoFechar={() => setVestindo(false)} /></Suspense>}
   </motion.section>);
 }

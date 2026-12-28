@@ -33,6 +33,7 @@ import { diaDaEquipe } from "./escritorio-dia.js";
 import { prepararChamadaEscritorio } from "./escritorio-chamadas.js";
 import { criarConvite, cancelarConvites } from "./escritorio-convite.js";
 import { conferirFiguraDaPessoa, roupasDaPessoa } from "./escritorio-roupas.js";
+import { figuraDoPerfil } from "./escritorio-figura.js";
 import { listarPostits, colarPostit, apagarPostit, darPresente, darMoedas, listarTrocas, proporTroca, responderTroca, origemDoMovel } from "./escritorio-social.js";
 import { listarXadrez, verXadrez, desafiarXadrez, responderXadrez, lanceXadrez, acaoXadrez, botsDoXadrez, desafiarBotXadrez, vezDoBotXadrez } from "./escritorio-xadrez.js";
 import { listarMesa, verMesa, desafiarMesa, responderMesa, lanceMesa, acaoMesa, resumoDosJogos, botsDoJogo, desafiarBot, vezDoBot } from "./escritorio-mesas.js";
@@ -260,8 +261,8 @@ export async function salvarPerfilNaTransacao(tx, pessoaId, valor, buscarSala = 
       perfil={...atual.preferencias,sala_andares:[{...andar,...Object.fromEntries(['sala_piso','sala_parede','sala_piso_plano','sala_parede_plano','sala_pisos','sala_paredes','sala_paredes_texturas','sala_taca','sala_luz','sala_porta','sala_sem_paredes','sala_espessura_parede','sala_espessura_piso','sala_altura_parede'].map(k=>[k,pintura[k]]))}]};
     }
     // O jogador escolhe onde fica a porta, inclusive com decoração no vão.
-    // Skins: o visual novo só com peças grátis, compradas ou que já vestia.
-    if (perfil.figura && perfil.figura !== (atual.preferencias.figura || "")) await conferirFiguraDaPessoa(tx, pessoaId, perfil.figura, atual.preferencias.figura || "");
+    // Skins: o visual novo só com peças grátis, compradas ou que já vestia (o boneco padrão conta: é o que ela veste hoje).
+    if (perfil.figura && perfil.figura !== (atual.preferencias.figura || "")) await conferirFiguraDaPessoa(tx, pessoaId, perfil.figura, figuraDoPerfil(atual.preferencias));
     await tx`UPDATE vybe_escritorio_perfis SET preferencias=${JSON.stringify(perfil)}::jsonb,atualizado_em=NOW() WHERE pessoa_id=${pessoaId}`;
     return perfil;
 }
