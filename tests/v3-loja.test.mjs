@@ -34,3 +34,8 @@ test('loja: a grade, comprar, o inventário, vender e a carteira', () => {
   assert.deepEqual(W.linhas.map((l) => [l.quando, l.valor, l.tom, l.sub]), [['hoje', '-90', '', ''], ['01/12', '+75', 'pronto', '3 unidades']]); assert.match(W.linhas[1].titulo, /^Venda · .* e mais 1$/);
   assert.equal(L.quandoCabe(200, 5), 'no seu ritmo, cerca de 40 dias'); assert.equal(L.quandoCabe(200, 0), ''); assert.equal(L.quandoCabe(0, 5), '');
 });
+
+test('loja: roupa aparece com nome de gente e não se compra duas vezes', () => {
+  const r = L.ficha({ classe: 'roupa:ch-6517' }, eco); assert.deepEqual([r.nome, r.categoria, r.estado], ['Camisa 6517', 'Roupas', 'comprar']); assert.match(L.perguntaDeComprar(r, 100).texto, /Seu personagem/); assert.match(L.avisoDeCompra(r), /Seu personagem/);
+  const tem = L.ficha({ classe: 'roupa:ch-6517' }, { ...eco, inventario: [{ classe: 'roupa:ch-6517', quantidade: 1 }] }); assert.deepEqual([L.pe(tem, 100).botao, L.pe(tem, 100).nota], ['', 'já é sua, em Seu personagem']);
+});

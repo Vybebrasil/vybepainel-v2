@@ -3,6 +3,7 @@
 // fica o que a tela mostra e o corpo de cada pedido. Nesta parte: catálogo, comprar, inventário, vender e carteira.
 // Conquistas, kits, trocas e presentes entram depois. LJ-1: a Loja vende móveis; roupa é do guarda-roupa.
 import { pl } from './clientes.ts';
+import { nomeDaPeca } from './personagem.ts';
 // @ts-ignore: módulo puro do sistema atual, sem tipos (o nome de cada móvel em português)
 import * as nomes from '../../../shared/escritorio-nome-movel.js';
 
@@ -15,7 +16,8 @@ export type ItemDaLoja = { classe: string; raridade: string; preco: number; rest
 export type Movimento = { tipo: string; classes?: string[]; unidades?: number; valor: number; em: string; kit?: string };
 export type Economia = { disponivel?: boolean; motivo?: string; saldo?: number; inventario?: { classe: string; quantidade: number }[]; essenciais?: string[]; preco?: number; vendiveis?: Record<string, [number, number][]>; historico?: Movimento[];
   loja?: { semana?: string; raridades?: Raridade[]; itens?: ItemDaLoja[]; vitrine?: string[] } | null; ritmo?: { dias?: { dia: string; moedas: number }[]; porDia?: number } | null; pontos?: { nivel?: number; xp?: number; xpProximo?: number } | null };
-export const nomeDe = (m: DoCatalogo) => { try { return N.nomeEmPortugues(m) || m.nome || m.classe; } catch { return m.nome || m.classe; } };
+export const eRoupa = (classe: string) => classe.startsWith('roupa:');
+export const nomeDe = (m: DoCatalogo) => { if (eRoupa(m.classe)) return nomeDaPeca(m.classe); try { return N.nomeEmPortugues(m) || m.nome || m.classe; } catch { return m.nome || m.classe; } };
 const sem = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // ---------- o que a loja sabe de um móvel ----------
@@ -26,11 +28,11 @@ export type Estado = 'gratis' | 'marco' | 'esgotado' | 'vitrine' | 'caro' | 'com
 export function ficha(m: DoCatalogo, e: Economia) { const L = e.loja, it = L?.itens?.find((i) => i.classe === m.classe), comum = L?.raridades?.find((r) => r.chave === 'comum'), f = (it && L?.raridades?.find((r) => r.chave === it.raridade)) || comum;
   const preco = it?.preco ?? comum?.preco ?? e.preco ?? 25, saldo = e.saldo || 0, tenho = e.inventario?.find((i) => i.classe === m.classe)?.quantidade || 0, naVitrine = Boolean(L?.vitrine?.includes(m.classe)), soNaVitrine = (f?.vitrine || 0) > 0, restante = it ? it.restante : null;
   const estado: Estado = e.essenciais?.includes(m.classe) ? 'gratis' : it?.marco ? 'marco' : restante === 0 ? 'esgotado' : soNaVitrine && !naVitrine ? 'vitrine' : preco > saldo ? 'caro' : 'comprar';
-  return { classe: m.classe, nome: nomeDe(m), categoria: m.categoria || '', raridade: it?.raridade || 'comum', faixa: f?.nome || 'Comum', preco, tenho, naVitrine, restante, estado,
+  return { classe: m.classe, nome: nomeDe(m), categoria: m.categoria || (eRoupa(m.classe) ? 'Roupas' : ''), raridade: it?.raridade || 'comum', faixa: f?.nome || 'Comum', preco, tenho, naVitrine, restante, estado,
     apoio: [f?.nome || 'Comum', it?.marco ? 'só por conquista' : soNaVitrine ? (naVitrine ? 'vitrine da semana' : 'só na vitrine') : '', restante == null || restante === 0 ? '' : restante === 1 ? 'resta 1' : `restam ${restante}`, tenho ? (tenho === 1 ? 'você tem 1' : `você tem ${tenho}`) : ''].filter(Boolean).join(' · ') }; }
 export type Ficha = ReturnType<typeof ficha>;
 // O pé do cartão. LJ-5: quem já tem a peça também pode comprar outra.
-export function pe(f: Ficha, saldo: number) { return f.estado === 'gratis' ? { esquerda: 'Grátis', botao: '', nota: 'já é sua no Decorar, sem limite' } : f.estado === 'marco' ? { esquerda: 'Prêmio', botao: '', nota: 'vem com uma conquista' } : f.estado === 'esgotado' ? { esquerda: `${f.preco}`, botao: '', nota: 'Esgotado' }
+export function pe(f: Ficha, saldo: number) { return f.estado === 'gratis' ? { esquerda: 'Grátis', botao: '', nota: 'já é sua no Decorar, sem limite' } : f.estado === 'marco' ? { esquerda: 'Prêmio', botao: '', nota: 'vem com uma conquista' } : eRoupa(f.classe) && f.tenho ? { esquerda: `${f.preco}`, botao: '', nota: 'já é sua, em Seu personagem' } : f.estado === 'esgotado' ? { esquerda: `${f.preco}`, botao: '', nota: 'Esgotado' }
   : f.estado === 'vitrine' ? { esquerda: `${f.preco}`, botao: '', nota: 'só quando entrar na vitrine da semana' } : f.estado === 'caro' ? { esquerda: `${f.preco}`, botao: '', nota: `faltam ${pl(f.preco - saldo, 'moeda', 'moedas')}` } : { esquerda: `${f.preco}`, botao: f.tenho ? 'Comprar outra' : 'Comprar', nota: '' }; }
 export const trocaEm = (semana: string | undefined, hoje: string) => { const d = Math.round((Date.parse(`${semana}T00:00:00Z`) + 7 * 86400_000 - Date.parse(`${hoje}T00:00:00Z`)) / 86400_000); return semana && Number.isFinite(d) ? `troca em ${pl(Math.max(1, d), 'dia', 'dias')}` : ''; };
 
@@ -52,10 +54,10 @@ export const temFiltro = (f: Filtro) => Boolean(f.busca.trim() || f.categoria ||
 
 // ---------- comprar ----------
 // LJ-4: comprar pergunta antes (antes era um clique, sem volta fácil).
-export const perguntaDeComprar = (f: Ficha, saldo: number) => ({ titulo: `Comprar ${f.nome}?`, texto: `${pl(f.preco, 'VybeCoin', 'VybeCoins')}. Seu saldo vai de ${saldo} para ${saldo - f.preco}. A peça vai para o inventário; para pôr na sala, use Decorar.`, confirmar: `Comprar por ${f.preco}` });
+export const perguntaDeComprar = (f: Ficha, saldo: number) => ({ titulo: `Comprar ${f.nome}?`, texto: `${pl(f.preco, 'VybeCoin', 'VybeCoins')}. Seu saldo vai de ${saldo} para ${saldo - f.preco}. ${eRoupa(f.classe) ? 'Ela fica no seu guarda-roupa; para vestir, abra Seu personagem.' : 'A peça vai para o inventário; para pôr na sala, use Decorar.'}`, confirmar: `Comprar por ${f.preco}` });
 // A mesma chave vale para repetir o pedido depois de uma falha de rede: o servidor não cobra duas vezes.
 export const corpoDeComprar = (f: Ficha, chave: string) => ({ classe: f.classe, chave, quantidade: 1, precoEsperado: f.preco });
-export const avisoDeCompra = (f: Ficha) => `${f.nome} comprado: está no seu inventário.`;
+export const avisoDeCompra = (f: Ficha) => (eRoupa(f.classe) ? `${f.nome} é sua: para vestir, abra Seu personagem em Minha sala.` : `${f.nome} comprado: está no seu inventário.`);
 
 // ---------- o inventário e vender ----------
 // Vende-se o que foi comprado avulso e está guardado, pelo mesmo valor pago, uma unidade por vez.

@@ -39,7 +39,7 @@ export function laranja(D: Dia, paraAprovar: number | null) { const p = D.guia[0
 // "Sua semana": o que é de hoje, de amanhã e da semana; acima de 5 por dia (o limite da Coordenação) fica em vermelho.
 export const LIMITE_DO_DIA = 5;
 export const semana = (D: Dia) => [{ rotulo: 'hoje', valor: D.hojeP.length, tom: D.hojeP.length > LIMITE_DO_DIA ? 'perigo' : '' }, { rotulo: 'amanhã', valor: D.amanha.length, tom: D.amanha.length > LIMITE_DO_DIA ? 'perigo' : '' }, { rotulo: 'na semana', valor: D.semana.length, tom: '' }];
-export const NOTA_DO_QUARTO = 'Comprar móveis e trocar a planta da sala ainda ficam na Loja e no Escritório antigo.';
+export const NOTA_DO_QUARTO = 'Móveis se compram na Loja. Trocar a planta da sala ainda fica na versão anterior.';
 
 // ---------- visitar ----------
 // As salas pessoais das outras pessoas (as que têm dono na base do escritório), pelo nome da sala.

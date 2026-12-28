@@ -1,9 +1,9 @@
 // EQUIPE ONLINE (rota `equipe`; inventário v3/inventario/equipe-online.md): quem está no prédio agora, as missões do
 // dia e os recados. A presença (quem está online, em que sala, salas trancadas) vem do motor da voz, o mesmo da barra
-// da sala. A conversa escrita é da ala onde a pessoa está. O ranking, o perfil e o personagem entram nas próximas
+// da sala. A conversa escrita é da ala onde a pessoa está. O ranking e o perfil entram nas próximas
 // partes. Os textos e as contas estão em regras/equipeOnline.ts.
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ZONAS_DO_PREDIO } from '../../../../mundo/planta.mjs';
 import { mensagemDe } from '../../dados/acoes';
 import { pedir, useConsulta } from '../../dados/api';
@@ -27,6 +27,7 @@ import '../gestao/gestao.css';
 import '../pessoas/pessoas.css';
 import './equipe.css';
 
+const Personagem = lazy(() => import('../personagem/Personagem'));
 const ROTA = '/api/painel?area=escritorio';
 type Entrada = { equipe?: E.Pessoa[]; economia?: { disponivel?: boolean; saldo?: number } };
 const zonas = { nome: (z: string) => (ZONAS_DO_PREDIO as Record<string, { nome?: string }>)[z]?.nome || z, existe: (z: string) => Boolean((ZONAS_DO_PREDIO as Record<string, unknown>)[z]) };
@@ -65,7 +66,7 @@ export default function Equipe() {
   const v = useVoz(), hoje = useHoje(), { estado } = useSessao(), eu = estado.fase === 'dentro' ? String(estado.pessoa.id) : ''; useMinuto();
   useEffect(() => { abrirVoz(); }, []);
   const ent = useConsulta<Entrada>(`${ROTA}&acao=entrada`, { validade: 300_000 }), mis = useConsulta<E.Missoes>(`${ROTA}&acao=missoes`, { validade: 60_000 }), res = useConsulta<{ resumo?: E.Resumo }>(`${ROTA}&acao=recados-resumo`, { validade: 30_000 });
-  const [filtro, setFiltro] = useState('todos'), [busca, setBusca] = useState(''), [abertas, setAbertas] = useState<string[]>([]), [recados, setRecados] = useState<{ com: string } | null>(null), [vistos, setVistos] = useState(lerVistos), [maisMissoes, setMaisMissoes] = useState(false), [conversa, setConversa] = useState(false);
+  const [filtro, setFiltro] = useState('todos'), [busca, setBusca] = useState(''), [abertas, setAbertas] = useState<string[]>([]), [recados, setRecados] = useState<{ com: string } | null>(null), [vistos, setVistos] = useState(lerVistos), [maisMissoes, setMaisMissoes] = useState(false), [conversa, setConversa] = useState(false), [vestindo, setVestindo] = useState(false);
   // Chegou recado pelo escritório: a contagem e a conversa aberta são relidas na hora.
   useEffect(() => { if (v.recado.n) res.recarregar(); }, [v.recado.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const idsOnline = v.online.map((p) => p.id).sort().join(',');
@@ -103,8 +104,10 @@ export default function Equipe() {
       <section className="v3-folha v3-cq-bloco" aria-label="Recados"><header><h2>Recados</h2><small>{total == null ? (res.erro ? 'não respondeu' : 'lendo') : `${total} sem ler`}</small></header>
         {res.erro && !res.dados ? <p className="v3-cl-apoio">Não deu para ler os recados. <button type="button" className="v3-dm-link" onClick={res.recarregar}>Tentar de novo</button></p> : !B.length ? <p className="v3-cl-apoio">Nenhum recado sem resposta. Dá para deixar recado para quem está fora.</p> : B.slice(0, 3).map((x) => x.podeResponder ? <button key={x.id} type="button" className="v3-cq-item" onClick={() => setRecados({ com: x.id })}><span><b>{x.texto}</b><small>{x.sub}</small></span><small>Responder</small></button> : <p key={x.id} className="v3-cl-apoio">{x.texto} · {x.sub}. Não dá para responder a quem saiu.</p>)}
         {B.length > 3 && <p className="v3-cl-apoio">e mais {B.length - 3}</p>}<button type="button" className="v3-cq-item" onClick={() => setRecados({ com: '' })}><span><b>Abrir os recados</b></span></button></section>
-      <section className="v3-folha v3-cq-bloco" aria-label="Ainda na versão anterior"><header><h2>Ainda na versão anterior</h2></header><p className="v3-cl-apoio">O ranking, o perfil de cada pessoa e o personagem ainda não foram refeitos: <a className="v3-dm-link" href="/anterior">abrir a versão anterior</a>. As salas abrem pelo botão "Salas" da barra de baixo.</p></section>
+      <section className="v3-folha v3-cq-bloco" aria-label="Seu personagem"><header><h2>Seu personagem</h2></header><button type="button" className="v3-cq-item" aria-haspopup="dialog" onClick={() => setVestindo(true)}><span><b>Mudar o visual</b> · rosto, cabelo e roupa</span></button></section>
+      <section className="v3-folha v3-cq-bloco" aria-label="Ainda na versão anterior"><header><h2>Ainda na versão anterior</h2></header><p className="v3-cl-apoio">O ranking e o perfil de cada pessoa ainda não foram refeitos: <a className="v3-dm-link" href="/anterior">abrir a versão anterior</a>. As salas abrem pelo botão "Salas" da barra de baixo.</p></section>
     </aside></div>
+    {vestindo && <Suspense fallback={null}><Personagem aoFechar={() => setVestindo(false)} /></Suspense>}
     {conversa && <Conversa zona={v.zona} eu={eu} hoje={hoje} aoFechar={() => setConversa(false)} />}
     {recados && <Recados key={recados.com} equipe={equipe} eu={eu} resumo={resumo} com={recados.com} hoje={hoje} aoMudar={res.recarregar} aoFechar={() => { setRecados(null); res.recarregar(); }} />}</>);
 }
