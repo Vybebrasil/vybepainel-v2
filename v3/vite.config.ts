@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+// @ts-ignore: módulo de montagem, sem tipos
+import { codigoDoMotor, FONTES } from './motor-habbo.mjs';
 
 const AQUI = fileURLToPath(new URL('.', import.meta.url));
 const FONTE_TOKENS = resolve(AQUI, '../padrao-v2/0-d3-base.css');
@@ -44,11 +46,17 @@ function tokensD3(): Plugin {
   };
 }
 
+// O motor 2D das salas (arte original do Habbo), montado de vybe-escritorio-planta.js e vybe-escritorio-mapa.js.
+function motorHabbo(): Plugin {
+  return { name: 'vybe-motor-habbo', resolveId: (id) => (id === 'virtual:motor-habbo' ? `\0${id}` : null),
+    load(id) { if (id !== '\0virtual:motor-habbo') return null; for (const f of FONTES) this.addWatchFile(f); return codigoDoMotor(); } };
+}
+
 const api = process.env.V3_API || 'http://127.0.0.1:4321';
 export default defineConfig({
   root: AQUI,
   base: '/v3/',
-  plugins: [tokensD3(), react()],
+  plugins: [tokensD3(), motorHabbo(), react()],
   build: { outDir: resolve(AQUI, '../dist/v3'), emptyOutDir: true, target: 'es2022' },
   server: { proxy: { '/api': { target: api, changeOrigin: true }, '/assets': { target: api, changeOrigin: true } } },
 });

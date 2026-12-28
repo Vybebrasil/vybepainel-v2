@@ -1088,7 +1088,7 @@ function mapaMontarGrade(P, moveis) {
   const camaNoLadrilho = new Map(); // índice → cama (vale mesmo com algo mais alto)
   for (const m of moveis) {
     if (MAPA_PORTAS.test(m.classe) || MAPA_PASSAVEIS.test(m.classe)) continue; // porta e escada se atravessam
-    if (m.pendurado) continue; // pendurado: passa-se por baixo, no piso
+    if (m.pendurado || m.parede) continue; // pendurado ou preso na parede: passa-se por baixo, no piso
     for (let dx = 0; dx < m.dim.x; dx++) for (let dy = 0; dy < m.dim.y; dy++) {
       const x = Math.floor(m.x) + dx, y = Math.floor(m.y) + dy;
       if (x < 0 || y < 0 || x >= W || y >= H) continue;
@@ -2790,7 +2790,7 @@ function criarMapaEscritorio(el, { planta, aoClicar, aoDuploClique, aoPassar, ao
   const mexerCam = () => { if (!quadroCam) quadroCam = requestAnimationFrame(animarCam); };
   function centralizar(x, y, z) {
     // A prévia (cartas da reforma) se afasta mais: o quarto inteiro cabe no cartão.
-    if (z) alvo.z = nivel(Math.max(P.previa ? 0.06 : 0.35, Math.min(P.vitrine ? 5 : 2.2, z)));
+    if (z) alvo.z = P.folga && z < 0.5 ? z : nivel(Math.max(P.previa ? 0.06 : 0.35, Math.min(P.vitrine ? 5 : 2.2, z)));
     const t = mapaTela(x, y, origem), r = el.getBoundingClientRect();
     alvo.x = cam.x = Math.round(r.width / 2 - t.x * alvo.z); alvo.y = cam.y = Math.round(r.height / 2 - t.y * alvo.z);
     zoom = alvo.z; inercia = null; salto = null;
@@ -2810,14 +2810,17 @@ function criarMapaEscritorio(el, { planta, aoClicar, aoDuploClique, aoPassar, ao
     // a tela: sem eles o Auditório abria a 1× cortado.
     const h = (a.x1 - a.x0 + a.y1 - a.y0) * MAPA_TH / 2 + MAPA_PAREDE + 100 + (P.nivelMax || 0) * MAPA_NIVEL_PX;
     // Prévia (cartão da criação do quarto): sem a folga da barra e do dock.
-    const [mw, mh] = P.previa ? [8, 8] : [32, 180];
+    // "folga": quem não tem barra nem dock por cima (a Minha sala nova) diz a sua.
+    const [mw, mh] = P.folga || (P.previa ? [8, 8] : [32, 180]);
     // Como no Habbo, 1× quando o quarto cabe quase inteiro (até 8% se vê
     // arrastando; antes eram 20% e salas grandes abriam cortadas); senão 0,5×.
     // A prévia segue livre.
     const cabe = Math.min((r.width - mw) / w, (r.height - mh) / h);
     centralizar((a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2,
       // Prévia até 0,08×: a Mansão (24 × 24) cabe inteira no cartão.
-      P.previa ? Math.max(0.08, Math.min(P.vitrine ? 3 : 1.35, cabe)) : cabe >= 0.92 ? 1 : 0.5);
+      P.previa ? Math.max(0.08, Math.min(P.vitrine ? 3 : 1.35, cabe)) : cabe >= 0.92 ? 1
+        // Sem barra nem dock por cima, a sala inteira tem de caber (a Mansão no celular).
+        : P.folga && cabe < 0.42 ? Math.max(0.2, cabe) : 0.5);
     // O centro visual inclui as paredes e o patamar alto, acima do piso.
     alvo.y += (MAPA_PAREDE + (P.nivelEm ? 48 : 0)) * alvo.z / 2;
     cam.y=alvo.y; aplicar();
