@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#6B5F55">
   <title>Vybe OS</title>
-  <!-- O que só a versão anterior faz vai para ela, antes de carregar nada: convite de visitante, o favorito do Instagram e ?legado=1. -->
+  <!-- O que só a versão anterior faz vai para ela, antes de carregar nada: o favorito do Instagram e ?legado=1. -->
   <script>
-    if (/(^#|&)convite=/.test(location.hash) || /[?&](vfd-receber|legado)=1/.test(location.search)) location.replace('/anterior' + location.search + location.hash);
+    if (/[?&](vfd-receber|legado)=1/.test(location.search)) location.replace('/anterior' + location.search + location.hash);
   </script>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/app/cor/os-favicon-32.png">

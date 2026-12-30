@@ -1,0 +1,18 @@
+/* A VISITA: a entrada de quem recebeu o link e a sala em tela inteira, com a barra da conversa embaixo. */
+@layer telas {
+  /* Sem desfoque nesta página: atrás do vidro só há um degradê, e num computador sem placa de vídeo o desfoque derrubava a
+     sala animada de 60 para 10 quadros por segundo (30/12/2026). */
+  :root .v3-vi.v3-vidro, :root .v3-vi .v3-folha { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .v3-vi { position: fixed; inset: 12px; z-index: 1; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .v3-vi > header { padding: 14px 18px 10px; min-width: 0; } .v3-vi > header h1 { font: 600 20px/1.2 var(--v3-fonte-titulo); letter-spacing: -.01em; } .v3-vi > header p { margin-top: 2px; font-size: var(--d3-fs-apoio); color: var(--d3-fume-apagado); }
+  .v3-vi > main { margin: 0 12px; padding: 8px; min-height: 0; } .v3-vi-sala { height: 100%; }
+  .v3-vi .v3-sl-caixa { height: 100%; grid-template-rows: minmax(0, 1fr) auto; } .v3-vi .v3-ce-mapa.v3-sl-3d { height: 100%; }
+  .v3-vi .mapa-rotulo.saida { display: none; } /* daqui não se vai a outra sala */
+  .v3-vi-cartao h1 { font: 600 24px/1.2 var(--v3-fonte-titulo); } .v3-vi-cartao a.v3-botao { display: grid; place-items: center; }
+  .v3-vi-bonecos { border: 0; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; min-width: 0; } .v3-vi-bonecos legend { padding: 0 0 6px; font-size: var(--d3-fs-apoio); font-weight: 600; color: var(--d3-fume-apagado); }
+  .v3-vi-bonecos label { position: relative; display: grid; justify-items: center; gap: 4px; padding: 6px 4px 8px; border-radius: 6px; border: 1px solid transparent; font-size: var(--d3-fs-apoio); font-weight: 600; cursor: pointer; transition: background var(--d3-mov-rapido) var(--d3-curva); }
+  .v3-vi-bonecos label:hover { background: var(--d3-fume-veu); } .v3-vi-bonecos label:has(:checked) { background: var(--d3-fume-veu-forte); border-color: var(--d3-fume-texto); } .v3-vi-bonecos label:has(:focus-visible) { outline: 2px solid var(--d3-laranja); outline-offset: 2px; }
+  .v3-vi-bonecos input { position: absolute; opacity: 0; } .v3-vi-bonecos img { max-width: 100%; height: auto; image-rendering: pixelated; }
+  .v3-vi-cartao .v3-vi-nota { font-size: var(--d3-fs-apoio); }
+  @media (max-width: 767px) { .v3-vi { inset: 8px; } .v3-vi > main { margin: 0 8px; } }
+}

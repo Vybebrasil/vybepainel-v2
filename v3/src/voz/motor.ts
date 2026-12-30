@@ -4,7 +4,7 @@
 // de regras/voz.ts; o transporte, de presenca.ts e chamada.ts.
 import { useSyncExternalStore } from 'react';
 import { avisar } from '../casca/avisos';
-import { pedir } from '../dados/api';
+import { ErroApi, pedir } from '../dados/api';
 import { CHAVE_DA_ABA, ESTADO_INICIAL, MARCA_DA_ABA_MS, PRAZO_DA_VOZ, acaoDeEntrar, avisarTransicao, canalAlvo, canalDaZona, esperaDaConversa, faseComPrazo, faseDaChamada, midiaDaChamada, msg, ouco, outraAbaConectada, pessoasOnline, salaDeConversa, salaInicial, zonasTrancadas,
   type EstadoDaVoz, type FaseAgora, type Marca, type MemoriaDeAviso, type Midia, type PessoaOnline } from '../regras/voz.ts';
 import { FORCAS_DO_FILTRO, processamentoDoAudio, type PrefsDeAudio } from '../regras/voz.ts';
@@ -40,8 +40,20 @@ const sons = new Map<string, HTMLAudioElement>();
 let falando: string[] = [], meuNivel = 0;
 const medidor = criarMedidor((m) => { falando = m.falando.map((id) => (id === 'eu' ? String(base()?.eu ?? '') : id)); meuNivel = m.meuNivel; if (m.semSom) avisar('Seu microfone não está captando som. Abra Ajustes de áudio e escolha outra entrada.', { tipo: 'info', ms: 9000 }); publicar(); });
 
+// A VISITA (link de "Convidar amigo"): a mesma voz e presença, pela área do convidado e presa a uma sala só. O servidor já
+// barra o resto; aqui a tela também só considera quem está nesta sala. `aoAcabar`: o convite venceu ou foi cancelado.
+let visita: { aoAcabar: (motivo: string) => void } | null = null;
+const salaDaVisita = () => (base()?.convidado as { salaAnfitriao?: string } | undefined)?.salaAnfitriao || '';
+const estouNaSala = () => !visita || online.some((p) => p.id === String(base()?.eu ?? '') && p.zona === zona);
+async function entradaDaVisita(): Promise<Entrada> {
+  try { return await pedir<Entrada>('/api/painel?area=convite&acao=entrada', { cache: 'no-store' }); }
+  catch (e) { if (e instanceof ErroApi && e.status === 401) { const v = visita; encerrarVisita(); v?.aoAcabar(e.message); } throw e; }
+}
+export function abrirVisita(aoAcabar: (motivo: string) => void) { visita = { aoAcabar }; abrirVoz(); }
+export function encerrarVisita() { aberto = false; zona = ''; online = []; soltarAba(); void chamada.sair({ manual: true }); presenca.sair(); }
+
 const presenca = criarPresenca({
-  pedirEntrada: () => pedir<Entrada>('/api/painel?area=escritorio&acao=entrada', { cache: 'no-store' }),
+  pedirEntrada: () => (visita ? entradaDaVisita() : pedir<Entrada>('/api/painel?area=escritorio&acao=entrada', { cache: 'no-store' })),
   novoSocket: (url) => new WebSocket(url) as never,
   agendar: (f, ms) => setTimeout(f, ms), cancelar: (t) => clearTimeout(t as never), repetir: (f, ms) => setInterval(f, ms), pararDeRepetir: (t) => clearInterval(t as never),
 }, {
@@ -49,15 +61,22 @@ const presenca = criarPresenca({
   aoAvisar: (t) => avisar(t, { tipo: /caiu|inst/i.test(t) ? 'erro' : 'info' }),
   aoDesistir: () => { void chamada.sair(); },
   aoEntrar: (reconexao) => {
-    guardar('vybe-escritorio-dentro', '1'); marcarAba();
+    if (!visita) guardar('vybe-escritorio-dentro', '1'); marcarAba();
+    if (visita) zona = salaDaVisita();
     // Na primeira entrada, vai para a última sala com voz (ou a própria); numa volta, reafirma onde estava.
     if (!reconexao && !zona) zona = salaInicial(lerGuardado('vybe-escritorio-ultima-sala') || '', minhaSala(), (z) => /^sala-\d+$/.test(z) || z in { recepcao: 1, reuniao: 1, auditorio: 1, producao: 1, cafe: 1, jogos: 1, academia: 1, lounge: 1, operacao: 1 });
     presenca.enviar(msg.mover({ sala: salaDeConversa(zona), zona, x: 50, y: 50, status: 'disponivel' }));
     conversaAutomatica();
   },
   aoReceber: (m) => {
-    if (m.type === 'presence:update') { online = pessoasOnline(m.payload); sincronizarLugar(); conversaSeMudouOCanal(); publicar(); }
-    else if (m.type === 'zone:locks') { trancas = zonasTrancadas(m.payload); conversaSeMudouOCanal(); publicar(); }
+    if (m.type === 'presence:update') {
+      const antes = online, todos = pessoasOnline(m.payload), eu = String(base()?.eu ?? ''); online = visita ? todos.filter((p) => p.zona === salaDaVisita()) : todos;
+      const chegou = antes.length ? online.find((p) => p.convidado && String(p.anfitriao) === eu && !antes.some((x) => x.id === p.id)) : undefined;
+      if (chegou) avisar(`${chegou.nome} entrou na sua sala pelo convite.`, { tipo: 'info', ms: 7000 });
+      // O convidado só entra na conversa depois de o servidor confirmar que ele está na sala (trancada, ele fica de fora).
+      const c = chamada.estado(); if (visita && estouNaSala() && !c.naChamada && !c.entrando && !c.pausada && !c.falha) conversaAutomatica();
+      sincronizarLugar(); conversaSeMudouOCanal(); publicar(); }
+    else if (m.type === 'zone:locks') { trancas = zonasTrancadas(m.payload); if (visita && !estouNaSala() && !trancas.includes(zona)) presenca.enviar(msg.mover({ sala: salaDeConversa(zona), zona, x: 50, y: 50 })); conversaSeMudouOCanal(); publicar(); }
     else if (m.type === 'conversation:invite') { const p = m.payload as { id?: string; nome?: string; zona?: string; chamado?: boolean }; convite = { id: p.id, nome: p.nome || 'Alguém', zona: p.zona || '', chamado: Boolean(p.chamado) }; if (convite.chamado) avisar(`${convite.nome} chamou você para a sala dele.`, { tipo: 'info', ms: 9000 }); publicar(); }
     // Recado novo: avisa na hora e deixa quem mostra recados (Equipe online) reler sem esperar.
     else if (m.type === 'recado:novo') { const p = (m.payload || {}) as { de?: string | number; nome?: string }; recado = { n: recado.n + 1, de: String(p.de ?? '') }; avisar(`Novo recado de ${p.nome || 'alguém'}.`, { tipo: 'info', ms: 7000 }); publicar(); }
@@ -66,7 +85,7 @@ const presenca = criarPresenca({
   },
 });
 const chamada = criarChamada({
-  pedirAcesso: async (canal) => { const r = await pedir<{ authToken?: string }>('/api/painel?area=escritorio&acao=chamada', { method: 'POST', cache: 'no-store', body: JSON.stringify({ acao: 'chamada', sala: canal, aparelho: aparelho() }) }); if (!r.authToken) throw new Error('Participante sem token de chamada.'); return r.authToken; },
+  pedirAcesso: async (canal) => { const r = await pedir<{ authToken?: string }>(`/api/painel?area=${visita ? 'convite' : 'escritorio'}&acao=chamada`, { method: 'POST', cache: 'no-store', body: JSON.stringify({ acao: 'chamada', sala: canal, aparelho: aparelho() }) }); if (!r.authToken) throw new Error('Participante sem token de chamada.'); return r.authToken; },
   carregarMotor: carregarMotor,
   agendar: (f, ms) => setTimeout(f, ms), cancelar: (t) => clearTimeout(t as never),
   som: {
@@ -105,7 +124,7 @@ function sincronizarLugar() { void chamada.sincronizar(lugar()); }
 // a da sala quando ela está trancada ou tem convidado. Trocar de canal sai de uma reunião e entra na outra.
 function conversaAutomatica() {
   if (timerConversa) clearTimeout(timerConversa);
-  const p = presenca.estado(); if (!p.conectado || chamada.estado().pausada) return;
+  const p = presenca.estado(); if (!p.conectado || chamada.estado().pausada || !estouNaSala()) return;
   const e = estadoDaVoz(), alvo = canalAlvo(zona, e), temVoz = Boolean(canalDaZona(zona, e));
   timerConversa = setTimeout(() => { void (async () => {
     const c = chamada.estado();
@@ -168,6 +187,7 @@ export function entrarNaVoz() {
 // Ir para uma sala: move a presença, guarda a última sala com voz e deixa a conversa seguir o lugar.
 export function irParaSala(novaZona: string) {
   if (!presenca.estado().conectado) { avisar('Entre no escritório antes de abrir uma conversa.', { tipo: 'info' }); return; }
+  if (visita && novaZona !== salaDaVisita()) return; // o convidado não troca de sala
   zona = novaZona; convite = null;
   if (novaZona && novaZona !== 'foco' && !base()?.convidado) guardar('vybe-escritorio-ultima-sala', novaZona);
   presenca.enviar(msg.mover({ sala: salaDeConversa(zona), zona, x: 50, y: 50 }));
@@ -243,7 +263,7 @@ export const sairDaVoz = () => { void chamada.sair({ manual: true }); };
 
 // O NAVEGADOR: internet, aba e fechamento da página.
 if (typeof addEventListener === 'function') {
-  addEventListener('online', () => { publicar(); if (aberto && !presenca.estado().conectado && lerGuardado('vybe-escritorio-dentro') === '1' && !document.hidden) void presenca.conectar(); });
+  addEventListener('online', () => { publicar(); if (aberto && !presenca.estado().conectado && (visita || lerGuardado('vybe-escritorio-dentro') === '1') && !document.hidden) void presenca.conectar(); });
   addEventListener('offline', () => publicar());
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; marca = null; publicar(); if (aberto && !presenca.estado().conectado && !presenca.estado().conectando && presenca.querEstarDentro() && !emOutraAba && navigator.onLine !== false) void presenca.conectar(); });
   addEventListener('pagehide', () => { soltarAba(); void chamada.sair(); presenca.sair(); });

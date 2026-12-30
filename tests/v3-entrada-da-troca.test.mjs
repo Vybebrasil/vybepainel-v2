@@ -7,13 +7,12 @@ import vm from 'node:vm';
 
 const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('convite, favorito do Instagram e ?legado=1 vão para a versão anterior; o resto fica no v3', () => {
-  const script = /<script>\s*(if \(\/\(\^#[\s\S]*?)<\/script>/.exec(ler('v3/index.html'))[1];
+test('favorito do Instagram e ?legado=1 vão para a versão anterior; o convite e o resto ficam no v3', () => {
+  const script = /<script>\s*(if \(\/\[\?&\][\s\S]*?)<\/script>/.exec(ler('v3/index.html'))[1];
   const vai = (search, hash = '') => { let para = ''; vm.runInNewContext(script, { location: { search, hash, replace: (u) => { para = u; } } }); return para; };
-  assert.equal(vai('', '#convite=abcdefghijklmnopqrstuvwxyz'), '/anterior#convite=abcdefghijklmnopqrstuvwxyz');
   assert.equal(vai('?vfd-receber=1'), '/anterior?vfd-receber=1');
   assert.equal(vai('?legado=1'), '/anterior?legado=1');
-  for (const [s, h] of [['', ''], ['?atividade=vybe:10', ''], ['', '#/hoje'], ['', '#/jogos']]) assert.equal(vai(s, h), '');
+  for (const [s, h] of [['', ''], ['', '#convite=abcdefghijklmnopqrstuvwxyz'], ['', '#visita'], ['?atividade=vybe:10', ''], ['', '#/hoje'], ['', '#/jogos']]) assert.equal(vai(s, h), '');
 });
 
 test('a Vercel serve /anterior e o pacote passa pela troca', () => {
