@@ -17,7 +17,9 @@ const porta = Number(process.env.PORT || 4600);
 const FICAM = new Set(['PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'COMSPEC', 'PATHEXT']);
 for (const k of Object.keys(process.env)) if (!FICAM.has(k.toUpperCase())) delete process.env[k];
 Object.assign(process.env, { TZ: 'UTC', DATABASE_URL: 'banco-de-teste-em-memoria', SESSAO_SECRET: 'so-no-servidor-de-teste-local',
-  DEMO_VOLUME: '1', DEMO_DONO: '1' });
+  DEMO_VOLUME: '1', DEMO_DONO: '1', ESCRITORIO_SESSION_SECRET: 'so-no-servidor-de-teste-local-do-escritorio' });
+// --presenca: o crachá do escritório aponta para um servidor de presença de mentira (quem testa liga o seu).
+if (process.argv.includes('--presenca')) process.env.ESCRITORIO_WORKER_URL = 'https://presenca.test';
 const recusadas = [];
 // Um Google Drive de mentira, na memória, para provar o envio de arquivos de ponta a ponta. A chave é gerada na hora.
 Object.assign(process.env, { DRIVE_PASTA_RAIZ: 'raiz-de-teste', GOOGLE_SERVICE_ACCOUNT: JSON.stringify({ client_email: 'teste@example.test',

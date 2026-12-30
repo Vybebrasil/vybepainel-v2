@@ -20,8 +20,9 @@ export default function Quarto({ zona, nome, base, perfil, online, eu, conectado
   const gente = useMemo(() => Q.gente(conectado ? online : [{ id: eu, nome: 'Você', zona, perfil: meuPerfil }], zona, eu, meu, medida.w, medida.h), [conectado, online, zona, eu, meu?.x, meu?.y, medida.w, medida.h, meuPerfil]); // eslint-disable-line react-hooks/exhaustive-deps
   const vivo = useRef({ gente, naSala, meu, trancada, decorando, base, perfil, falando }); vivo.current = { gente, naSala, meu, trancada, decorando, base, perfil, falando };
 
-  // Entrar na sala é aparecer na porta.
-  useEffect(() => { if (fase === 'pronto' && naSala && lugar?.zona !== zona) chegar(zona, cena.current?.entrada || Q.entrada()); }, [fase, naSala, zona, lugar?.zona]);
+  // Entrar na sala é aparecer na porta; com alguém parado nela, no ladrilho livre ao lado.
+  const naPorta = () => { const c = cena.current, e = c?.entrada || Q.entrada(); if (!c || !Q.ocupados(vivo.current.gente).has(`${e.x},${e.y}`)) return e; for (const [x, y] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) { const n = c.passo(e, x, y); if (n) return n; } return e; };
+  useEffect(() => { if (fase === 'pronto' && naSala && lugar?.zona !== zona) chegar(zona, naPorta()); }, [fase, naSala, zona, lugar?.zona]);
   useEffect(() => { let ligado = true; setFase('montando');
     void (async () => { try { const { abrirSala } = await import('../../habbo/cena'); if (!ligado || !palco.current) return;
       const c = await abrirSala(palco.current, { zona, nome, base: vivo.current.base as never, perfil: vivo.current.perfil, eu }); if (!ligado) { c.destruir(); return; }
@@ -40,9 +41,9 @@ export default function Quarto({ zona, nome, base, perfil, online, eu, conectado
     addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [naSala, fase, decorando]);
 
   return (<div className="v3-sl-caixa"><section ref={quadro} className="v3-ce-mapa v3-pd-dentro v3-sl-3d" data-fase={fase} aria-label="O quarto">
-    <div className="v3-sl-palco" ref={palco} role="group" aria-label={`Minha sala: ${nome || 'Sala'}. Arraste para mover a vista, use a roda para aproximar e ande clicando no piso ou com W A S D.`} />
-    {fase === 'montando' && <p className="v3-ce-aviso" role="status">Montando a sua sala…</p>}
-    {fase === 'erro' && <p className="v3-ce-aviso" role="alert"><b>Não deu para abrir a sala.</b> O desenho não carregou. Os cartões ao lado continuam valendo. <button type="button" className="v3-dm-link" onClick={() => setTentativa(tentativa + 1)}>Tentar de novo</button></p>}
+    <div className="v3-sl-palco" ref={palco} role="group" aria-label={`${nome || 'Sala'}. Arraste para mover a vista, use a roda para aproximar e ande clicando no piso ou com W A S D.`} />
+    {fase === 'montando' && <p className="v3-ce-aviso" role="status">Montando a sala…</p>}
+    {fase === 'erro' && <p className="v3-ce-aviso" role="alert"><b>Não deu para abrir a sala.</b> O desenho não carregou. <button type="button" className="v3-dm-link" onClick={() => setTentativa(tentativa + 1)}>Tentar de novo</button></p>}
     {fase === 'pronto' && <div className="v3-ce-controles"><button type="button" className="v3-botao" onClick={() => cena.current?.verTudo()}>Ver a sala toda</button></div>}
     {fase === 'pronto' && !decorando && dia && cena.current && <BalaoDoDia lugar={cena.current.balao} quadro={quadro} dia={dia} />}
   </section>

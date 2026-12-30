@@ -141,6 +141,14 @@ export class EscritorioRoom {
   broadcast(t, p) {
     for (const s of this.ativos()) this.send(s, t, p);
   }
+  // O convidado só sabe da sala em que pode ficar (Paulo, 30/12/2026): quem está
+  // em outro lugar, as outras trancas e os móveis do prédio não chegam a ele.
+  trancasPara(a) {
+    return a.convidado ? this.listaTrancas().filter((t) => a.zonas.includes(t.zona)).map((t) => ({ zona: t.zona, permitidos: t.permitidos.filter((id) => id === a.sub) })) : this.listaTrancas();
+  }
+  avisarTrancas() {
+    for (const s of this.ativos()) this.send(s, "zone:locks", this.trancasPara(this.estado(s)));
+  }
   // Balão de fala: o convidado só recebe o de quem está na mesma sala que ele.
   balao(de, p) {
     for (const s of this.ativos()) {
@@ -189,7 +197,7 @@ export class EscritorioRoom {
     // Sala trancada que ficou vazia destranca sozinha.
     let mudou = false;
     for (const zona of this.trancas.keys()) if (!this.naZona(zona).length) { this.trancas.delete(zona); mudou = true; }
-    if (mudou) this.broadcast("zone:locks", this.listaTrancas());
+    if (mudou) this.avisarTrancas();
     const pessoas = new Map();
     for (const s of this.ativos()) {
       const a = this.estado(s);
@@ -208,7 +216,12 @@ export class EscritorioRoom {
         ...(a.convidado ? { convidado: true, anfitriao: a.anfitriao } : {}),
       });
     }
-    this.broadcast("presence:update", [...pessoas.values()]);
+    const todos = [...pessoas.values()];
+    for (const s of this.ativos()) {
+      const a = this.estado(s);
+      this.send(s, "presence:update", !a.convidado ? todos
+        : todos.filter((p) => p.id === a.sub || a.zonas.includes(p.zona)).map((p) => ({ ...p, perfil: { figura: p.perfil?.figura || "", mao: p.perfil?.mao || "" } })));
+    }
   }
   async webSocketMessage(s, raw) {
     if (typeof raw !== "string" || raw.length > 4000) {
@@ -252,8 +265,8 @@ export class EscritorioRoom {
         last: 0,
       });
       this.send(s, "session:ready", {});
-      this.send(s, "zone:locks", this.listaTrancas());
-      this.send(s, "furni:states", this.listaMoveis());
+      this.send(s, "zone:locks", this.trancasPara(c));
+      if (!c.convidado) this.send(s, "furni:states", this.listaMoveis());
       this.presenca();
       return;
     }
@@ -340,7 +353,7 @@ export class EscritorioRoom {
       if (zona.startsWith("sala-") && a.minhaSala !== zona.replace(/-andar-1$/, "") && !a.admin) return;
       if (p.trancada) this.trancas.set(zona, new Set(this.naZona(zona).map((t) => this.estado(t).sub)));
       else this.trancas.delete(zona);
-      this.broadcast("zone:locks", this.listaTrancas());
+      this.avisarTrancas();
       return;
     } else if (evento.type === "zone:knock") {
       const zona = zonaValida(p.zona);
@@ -351,7 +364,7 @@ export class EscritorioRoom {
       const zona = zonaValida(p.zona);
       if (!zona || a.zona !== zona || !this.trancas.has(zona) || typeof p.id !== "string" || !/^\d{1,18}$/.test(p.id)) return;
       this.trancas.get(zona).add(p.id);
-      this.broadcast("zone:locks", this.listaTrancas());
+      this.avisarTrancas();
       return;
     } else if (evento.type === "recado:novo") {
       // Só um toque para quem recebeu: o texto é relido da API autenticada.
@@ -363,7 +376,7 @@ export class EscritorioRoom {
       if (typeof p.chave !== "string" || !MOVEL_CHAVE.test(p.chave) || !Number.isInteger(estado) || estado < 0 || estado > 20) return;
       if (!this.moveis.has(p.chave) && this.moveis.size >= 300) return;
       this.moveis.set(p.chave, estado);
-      this.broadcast("furni:states", this.listaMoveis());
+      for (const t of this.ativos()) if (!this.estado(t).convidado) this.send(t, "furni:states", this.listaMoveis());
       return;
     } else if (evento.type === "music:get") {
       if (!a.zona) return;
@@ -419,7 +432,10 @@ export class EscritorioRoom {
       a.pose = p.tipo;
     } else if (evento.type === "reaction") {
       if (!REACOES.includes(p.tipo)) return;
-      this.broadcast("reaction", { id: a.sub, tipo: p.tipo });
+      for (const t of this.ativos()) {
+        const o = this.estado(t);
+        if (!o.convidado || (o.zona || "") === (a.zona || "")) this.send(t, "reaction", { id: a.sub, tipo: p.tipo });
+      }
       return;
     } else if (evento.type === "chat:bubble") {
       // Balão sobre a cabeça: só o texto, curto; a autoria vem da sessão.
@@ -430,7 +446,7 @@ export class EscritorioRoom {
     } else if (evento.type === "chat:changed") {
       if (!salas.includes(p.sala)) return;
       // Apenas invalidação. Texto e autoria são relidos da API autenticada Neon.
-      this.broadcast("chat:changed", { sala: p.sala });
+      for (const t of this.ativos()) if (!this.estado(t).convidado) this.send(t, "chat:changed", { sala: p.sala });
       return;
     } else return;
     s.serializeAttachment(a);

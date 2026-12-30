@@ -1,10 +1,10 @@
 // Convidado no Escritório (pedido do Paulo, 20/10/2026): qualquer pessoa da
 // equipe manda um link; quem abre escolhe um de quatro bonecos prontos e entra
-// sem conta. O convidado vê quem está online e só anda pela sala de quem
-// convidou e pelas áreas comuns (nunca o Centro de Operação nem outros
-// quartos). Conversa por voz onde estiver (menos no Foco): a sala com
-// convidado usa conversa própria enquanto ele está lá, porque a conversa única
-// dos espaços abertos levaria o som de toda a equipe ao navegador dele.
+// sem conta. Desde 30/12/2026 (Paulo: "só ver a minha sala mesmo") ele fica SÓ
+// na sala de quem convidou: não troca de sala, não vê a equipe, as outras salas
+// nem nada do sistema. Conversa por voz ali: a sala com convidado usa conversa
+// própria enquanto ele está lá, porque a conversa única dos espaços abertos
+// levaria o som de toda a equipe ao navegador dele.
 //
 // Nada do convidado vai para o banco: o link e o crachá são assinados
 // (ESCRITORIO_SESSION_SECRET) e o crachá fica num cookie próprio. Cancelar os
@@ -17,8 +17,6 @@ import { prepararChamadaEscritorio } from "./escritorio-chamadas.js";
 
 // Validade do link: um dia de trabalho.
 export const CONVITE_HORAS = 12;
-// Áreas comuns abertas ao convidado (o Centro de Operação fica de fora).
-export const ZONAS_DO_CONVIDADO = ["recepcao", "reuniao", "auditorio", "producao", "cafe", "jogos", "foco", "academia", "lounge"];
 // Bonecos prontos: nada é criado para o convidado (Paulo: "evitar carga no
 // sistema"). Peças do próprio Habbo, já usadas pelos figurantes das salas.
 export const BONECOS_CONVIDADO = [
@@ -61,7 +59,12 @@ export function nomeDoConvidado(v) {
   return nome;
 }
 
-// Quem convidou continua na equipe e não cancelou os convites.
+// A sala de cada pessoa sai da ordem da equipe (server/escritorio-mapa.js).
+async function salaDe(sql, pessoaId) {
+  const equipe = await sql`SELECT id, nome FROM vybe_pessoas WHERE ativo=TRUE AND pode_entrar=TRUE ORDER BY nome`;
+  return salasDoEscritorio(equipe.map((p) => ({ id: String(p.id), nome: p.nome }))).find((s) => s.pessoa_id === String(pessoaId))?.id || "";
+}
+// Quem convidou continua na equipe, tem sala e não cancelou os convites.
 async function anfitriao(sql, d) {
   if (!/^\d{1,18}$/.test(String(d?.a || ""))) return null;
   const [p] = await sql`SELECT p.id, p.nome, COALESCE(e.preferencias,'{}'::jsonb) AS preferencias
@@ -70,10 +73,12 @@ async function anfitriao(sql, d) {
   if (!p) return null;
   const perfil = perfilEscritorio(p.preferencias);
   if (Number(perfil.convite_geracao || 0) !== Number(d.g || 0)) return null;
-  return { id: String(p.id), nome: p.nome, perfil };
+  const sala = await salaDe(sql, p.id);
+  return sala ? { id: String(p.id), nome: p.nome, perfil, sala } : null;
 }
 
 export async function criarConvite(sql, pessoa, origem, env = process.env, agora = Date.now()) {
+  if (!(await salaDe(sql, pessoa.id))) throw erro("Você ainda não tem uma sala no Escritório para receber convidados.", 409);
   const [p] = await sql`SELECT preferencias FROM vybe_escritorio_perfis WHERE pessoa_id=${pessoa.id}`;
   const g = perfilEscritorio(p?.preferencias || {}).convite_geracao || 0;
   const exp = agora + CONVITE_HORAS * 3600e3;
@@ -102,31 +107,16 @@ function cabecalhoDoCookie(token, exp) {
   return [`${COOKIE}=${encodeURIComponent(token || "")}`, "Path=/", "HttpOnly", "Secure", "SameSite=Lax", `Max-Age=${idade}`].join("; ");
 }
 
-// Zonas por onde o convidado anda e onde ele tem voz (todas, menos o Foco).
-// Onde há convidado, a sala usa conversa própria (escritorioCanal no
-// navegador): ele nunca entra na conversa única dos espaços abertos.
-function zonasDe(salaAnfitriao) {
-  const sala = salaAnfitriao ? [salaAnfitriao, salaAnfitriao + "-andar-1"] : [];
-  const zonas = [...sala, ...ZONAS_DO_CONVIDADO];
-  return { zonas, vozes: zonas.filter((z) => z !== "foco") };
-}
+// Do perfil de quem convidou, só o que desenha a sala e o boneco.
+const perfilDaVisita = (perfil) => Object.fromEntries(Object.entries(perfil)
+  .filter(([k]) => ["figura", "mao", "roupa", "pele", "cabelo"].includes(k) || (k.startsWith("sala_") && k !== "sala_andares")));
 
 // Entrada do convidado: só o que a tela precisa para desenhar a sala de quem
-// convidou, as áreas comuns e quem está online (nome e boneco).
+// convidou. Nada da equipe, das outras salas nem do mapa geral.
 export async function baseDoConvidado(sql, c, host, env = process.env, agora = Date.now()) {
-  const equipe = await sql`SELECT p.id, p.nome, COALESCE(e.preferencias,'{}'::jsonb) AS preferencias
-    FROM vybe_pessoas p LEFT JOIN vybe_escritorio_perfis e ON e.pessoa_id=p.id
-    WHERE p.ativo=TRUE AND p.pode_entrar=TRUE ORDER BY p.nome`;
-  const lista = equipe.map((p) => {
-    const perfil = perfilEscritorio(p.preferencias);
-    // Da sala de quem convidou vai tudo (planta, pintura); dos outros, só o boneco.
-    return { id: String(p.id), nome: p.nome, perfil: String(p.id) === host.id ? perfil : perfilEscritorio({ figura: perfil.figura, mao: perfil.mao }) };
-  });
-  const salas = salasDoEscritorio(lista.map((p) => ({ id: p.id, nome: p.nome })));
-  const salaAnfitriao = salas.find((s) => s.pessoa_id === host.id)?.id || "";
-  const { zonas, vozes } = zonasDe(salaAnfitriao);
+  const salaAnfitriao = host.sala, zonas = [salaAnfitriao];
   const mapa = await carregarMapaEscritorio(sql);
-  const camadas = Object.fromEntries(Object.entries(mapa.camadas || {}).filter(([k]) => k === "geral" || zonas.includes(k)));
+  const camadas = Object.fromEntries(Object.entries(mapa.camadas || {}).filter(([k]) => zonas.includes(k)));
   const usadas = new Set(Object.values(camadas).flatMap((c) => (c.itens || []).map((it) => String(it[0]))).filter((k) => k.startsWith("vybeimg_")).map((k) => k.slice(8)));
   const perfilConvidado = perfilEscritorio({ figura: BONECOS_CONVIDADO[c.b]?.figura || BONECOS_CONVIDADO[0].figura, sala: "convivencia" });
   const worker = String(env.ESCRITORIO_WORKER_URL || "");
@@ -138,13 +128,13 @@ export async function baseDoConvidado(sql, c, host, env = process.env, agora = D
   };
   return {
     ok: true,
-    convidado: { id: c.id, nome: c.nome, anfitriao: { id: host.id, nome: host.nome }, salaAnfitriao, zonas, vozes, expira: new Date(c.exp).toISOString() },
-    quartos: QUARTOS,
+    convidado: { id: c.id, nome: c.nome, anfitriao: { id: host.id, nome: host.nome }, salaAnfitriao, zonas, vozes: zonas, expira: new Date(c.exp).toISOString() },
+    quartos: { plantas: QUARTOS.plantas },
     economia: { disponivel: false, motivo: "Convidados não usam a loja." },
     eu: c.id,
     admin: false,
-    equipe: [...lista, { id: c.id, nome: c.nome, perfil: perfilConvidado, convidado: true }],
-    salas,
+    equipe: [{ id: host.id, nome: host.nome, perfil: perfilDaVisita(host.perfil) }, { id: c.id, nome: c.nome, perfil: perfilConvidado, convidado: true }],
+    salas: [{ id: salaAnfitriao, pessoa_id: host.id }],
     mapa: { editavel: false, camadas, imagens: (mapa.imagens || []).filter((i) => usadas.has(String(i.id))) },
     worker: pronto ? worker : null,
     token: pronto ? assinar(claims, segredo(env)) : null,
@@ -180,10 +170,8 @@ export async function areaConvite(req, res, sql, env = process.env) {
     // A tela renova a entrada no Worker a cada poucos minutos.
     if (req.method === "GET" && acao === "entrada") return res.status(200).json(await baseDoConvidado(sql, c, host, env));
     if (req.method === "POST" && acao === "chamada") {
-      const salas = salasDoEscritorio((await sql`SELECT id,nome FROM vybe_pessoas WHERE ativo=TRUE AND pode_entrar=TRUE ORDER BY nome`).map((p) => ({ id: String(p.id), nome: p.nome })));
-      const { vozes } = zonasDe(salas.find((s) => s.pessoa_id === host.id)?.id || "");
       const sala = String(req.body?.sala || "");
-      if (!vozes.includes(sala)) throw erro("Convidados conversam por voz nas salas do convite (no Foco não há voz).", 403);
+      if (sala !== host.sala) throw erro("Convidados conversam por voz só na sala de quem convidou.", 403);
       return res.status(200).json({ ok: true, ...(await prepararChamadaEscritorio(sql, { id: c.id, nome: c.nome + " (convidado)" }, sala, env, { aparelho: req.body?.aparelho })) });
     }
     throw erro("Ação de convidado inválida.");

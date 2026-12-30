@@ -4,7 +4,7 @@
 // (escritorioFaseChamada, escritorioCanal, escritorioMidiaChamada e escritorioTextoTransicao, em vybe-escritorio.js).
 
 export type Fase = 'fora' | 'conectando' | 'na-sala' | 'reconectando' | 'caiu' | 'sem-voz' | 'outra-aba' | 'indisponivel';
-export type PessoaOnline = { id: string; nome: string; sala?: string; zona?: string; status?: string; convidado?: boolean; x?: number; y?: number; perfil?: unknown; pose?: unknown };
+export type PessoaOnline = { id: string; nome: string; sala?: string; zona?: string; status?: string; convidado?: boolean; anfitriao?: string | number; x?: number; y?: number; perfil?: unknown; pose?: unknown };
 // O estado de onde tudo se lê. Só o que decide a fase; o resto (sockets, a reunião) fica com quem transporta.
 export type EstadoDaVoz = {
   demo: boolean; convidado: boolean; emOutraAba: boolean;

@@ -20,6 +20,7 @@ const IC = {
   som: '<path d="M4 10v4h3l5 4V6L7 10z"/><path d="M16 9a4 4 0 0 1 0 6"/>', semSom: '<path d="M4 10v4h3l5 4V6L7 10z"/><path d="M16 9l5 6M21 9l-5 6"/>',
   camera: '<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3z"/>', tela: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/>',
   casa: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>', salas: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  porta: '<path d="M14 4H6v16h8"/><path d="M10 12h10M17 9l3 3-3 3"/>',
   ajustes: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   cadeado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
@@ -28,9 +29,10 @@ const primeiro = (nome: string) => nome.trim().split(/\s+/)[0] || '';
 const nomeDaZona = (z: string) => ZONAS_DO_PREDIO[z]?.nome || (z ? z : 'Fora das salas');
 const andarDaZona = (z: string) => { const a = ZONAS_DO_PREDIO[z]?.andar; if (!a) return { nivel: -1, rotulo: 'Outras salas' }; if (a === SALAS_DO_TIME) return { nivel: 0.5, rotulo: 'Salas do time' }; const p = PLANTA.find((x) => x.id === a); return p ? { nivel: p.nivel, rotulo: nomeDoNivel(p) } : { nivel: -1, rotulo: 'Outras salas' }; };
 
-export function BarraDaSala() {
+// Na visita (o link de "Convidar amigo") a barra só tem a voz e "Sair": nem Minha sala, nem Salas, nem chamados.
+export function BarraDaSala({ visita }: { visita?: { sala: string; aoSair: () => void } } = {}) {
   const v = useVoz();
-  useEffect(() => { abrirVoz(); }, []);
+  useEffect(() => { if (!visita) abrirVoz(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [salas, setSalas] = useState(false);
   const [audio, setAudio] = useState(false);
   useEffect(() => {
@@ -44,7 +46,7 @@ export function BarraDaSala() {
   const f = v.fase, md = v.midia, bt = botaoDaVoz(f), dentro = f.fase === 'na-sala', esperando = f.fase === 'conectando' || f.fase === 'reconectando';
   const naZona = v.zona ? v.online.filter((p) => p.zona === v.zona) : [];
   const nomeDe = (id: string) => (id === v.eu ? 'Você' : primeiro(v.online.find((p) => p.id === id)?.nome || v.chamada.outros.find((o) => o.pessoa === id)?.nome || ''));
-  const texto = textoDaPecaDaVoz({ nomeDaSala: v.zona ? nomeDaZona(v.zona) : '', fase: f.fase, naZona: naZona.length, naTela: md.transmitindo.map(nomeDe).filter(Boolean) });
+  const texto = textoDaPecaDaVoz({ nomeDaSala: visita ? visita.sala : v.zona ? nomeDaZona(v.zona) : '', fase: f.fase, naZona: naZona.length, naTela: md.transmitindo.map(nomeDe).filter(Boolean) });
   const entrar = useEntrarNaSala();
   const item = (o: { chave: string; rotulo: string; icone: string; dica: string; aoClicar?: () => void; desligado?: boolean; tom?: 'ligado' | 'mudo' | 'bloqueado' | 'surdo'; aberto?: boolean; conta?: number }) => (
     <motion.button key={o.chave} type="button" className="v3-bs-item" data-tom={o.tom} data-aberto={o.aberto ? '' : undefined} aria-expanded={o.aberto} title={o.dica} aria-label={o.dica} disabled={o.desligado} whileTap={o.desligado ? undefined : { scale: 0.94 }} transition={mola.toque} onClick={o.aoClicar}>
@@ -88,7 +90,7 @@ export function BarraDaSala() {
   };
 
   return (
-    <div className="v3-bs" data-v3-chamada={v.chamada.naChamada || v.chamada.entrando ? "" : undefined} role="navigation" aria-label="Salas: voz, quem está em cada uma e a minha sala">
+    <div className="v3-bs" data-v3-chamada={v.chamada.naChamada || v.chamada.entrando ? "" : undefined} role="navigation" aria-label={visita ? 'A conversa da sala' : 'Salas: voz, quem está em cada uma e a minha sala'}>
       <span className="v3-bs-voz" data-fase={f.fase} title={`${texto} · ${fraseDaFase(f)}`}>
         <span className="v3-bs-rostos">{naZona.slice(0, 3).map((p) => <i key={p.id} data-fala={v.falando.includes(p.id) ? '' : undefined} data-tela={md.transmitindo.includes(p.id) ? '' : undefined}>{p.id === v.eu ? 'Eu' : iniciais(p.nome)}</i>)}</span>
         <span>{texto}</span>
@@ -98,10 +100,11 @@ export function BarraDaSala() {
       {microfone}{ouvir}{camera}{tela}
       {item({ chave: 'audio', rotulo: 'Áudio', icone: IC.ajustes, aberto: audio, dica: 'Ajustes de áudio: microfone, saída, ruído e teste', aoClicar: () => { setAudio((x) => !x); setSalas(false); } })}
       <i className="v3-bs-div" aria-hidden="true" />
+      {visita ? item({ chave: 'sair', rotulo: 'Sair', icone: IC.porta, dica: 'Sair da sala', aoClicar: visita.aoSair }) : <>
       {item({ chave: 'minha', rotulo: 'Minha sala', icone: IC.casa, desligado: !v.minhaSala, tom: v.minhaSala && v.zona === v.minhaSala ? 'ligado' : undefined, dica: !v.minhaSala ? 'Você ainda não tem uma sala no Escritório' : 'Abrir a minha sala (e entrar na voz dela)', aoClicar: () => entrar(v.minhaSala) })}
-      {item({ chave: 'salas', rotulo: 'Salas', icone: IC.salas, aberto: salas, conta: v.online.length, dica: 'Todas as salas de voz: quem está em cada uma, entrar, ir até alguém ou chamar', aoClicar: () => { setSalas((x) => !x); setAudio(false); } })}
+      {item({ chave: 'salas', rotulo: 'Salas', icone: IC.salas, aberto: salas, conta: v.online.length, dica: 'Todas as salas de voz: quem está em cada uma, entrar, ir até alguém ou chamar', aoClicar: () => { setSalas((x) => !x); setAudio(false); } })}</>}
 
-      <AnimatePresence>{salas && (
+      <AnimatePresence>{salas && !visita && (
         <motion.div className="v3-vidro v3-bs-painel" data-forte="" role="region" aria-label="Chamada da sala" initial={{ opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, transition: { duration: 0.12 } }} transition={mola.assentar}>
           {!v.presenca.conectado ? (
             <div className="v3-bs-fora" data-fase={f.fase}><b>{fora.girando && <i className="v3-bs-gira" aria-hidden="true" />}{fora.titulo}</b><p>{fora.frase}</p>{fora.botao && <button type="button" className="v3-botao" data-tipo="acao" onClick={entrarNaVoz}>{fora.botao}</button>}</div>
@@ -127,7 +130,7 @@ export function BarraDaSala() {
       <AnimatePresence>{audio && <PainelDeAudio key="audio" aoFechar={() => setAudio(false)} />}</AnimatePresence>
       <Palco />
 
-      <AnimatePresence>{v.convite?.chamado && (
+      <AnimatePresence>{!visita && v.convite?.chamado && (
         <Janela key="convite" titulo={`${v.convite.nome} chamou você`} sub="Conversa da equipe" aoFechar={recusarConvite} largura={440}
           pe={<><button type="button" className="v3-botao" onClick={recusarConvite}>Agora não</button><button type="button" className="v3-botao" data-tipo="acao" data-foco="" onClick={() => { const zona = v.convite?.zona; aceitarConvite(); if (zona && ehSalaDePessoa(zona)) verSala(zona === v.minhaSala ? '' : zona); }}>Ir até a conversa</button></>}>
           <p>A conversa é em {nomeDaZona(v.convite.zona)}. Ao chegar, você entra na conversa com o microfone ligado.</p>
